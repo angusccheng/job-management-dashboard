@@ -122,7 +122,7 @@ committed, reverted straight after):
 make test exit=2
 ```
 
-`make up` → `curl` → `make stop`:
+`make up` → `curl` → `make stop` (and later `make clean`, `make build`: both exit 0):
 ```
   Job dashboard running at http://localhost:3000
 GET /             -> 200, <title>Job Management Dashboard</title>
@@ -175,8 +175,10 @@ Dockerfiles, `nginx.conf`, `entrypoint.sh` and `.dockerignore` files.
   review it for anything private first.
 - **Not tested on x86_64 Linux,** only on arm64 macOS (Docker Desktop). The lockfile check
   above is the mitigation.
-- **`make build` and `make clean` were not run** in this phase. `make test` builds every
-  image, but the `build` target itself was not called.
+- `make clean` and `make build` were run after the log was first written:
+  - `make clean` exited 0 and left no `jobdash` containers, volumes or images.
+  - `make build` then exited 0 and rebuilt `jobdash-backend`, `jobdash-frontend` and
+    `jobdash-e2e`.
 
 ### My notes
 
