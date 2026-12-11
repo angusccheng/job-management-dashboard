@@ -330,7 +330,24 @@ PAGE2 (via that relative next): {"next":"/api/jobs/?cursor=...","previous":"/api
 POST {"name":"  manual check  "} -> {"id":1001,"name":"manual check","current_status":"PENDING",...}
 ```
 Afterwards I deleted those 1001 test jobs from the main stack's database, so Phase 2 starts
-empty, and ran `make stop`.
+empty, and ran `make stop`. A later `docker ps` showed no running containers.
+
+`make test`, run 2 (repeatability):
+```
+  ✓  1 [chromium] › tests/smoke.spec.ts:3:1 › dashboard loads and reaches the API (76ms)
+  1 passed (344ms)
+==> All E2E tests passed
+make test exit=0
+```
+
+**Migration-drift check fails loudly.** I made a throwaway edit, `Job.name` `max_length`
+255 → 300, with no migration (reverted with `git checkout` right after):
+```
+Migrations for 'jobs':
+    ~ Alter field name on job
+make: *** [test-backend] Error 1
+make test-backend exit=2
+```
 
 ### Errors, redos and corrections
 
