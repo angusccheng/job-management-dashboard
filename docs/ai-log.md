@@ -131,6 +131,59 @@ GET /jobs/123     -> 200 (SPA fallback)
 make stop         -> exit 0
 ```
 
+### x86_64 check (emulated, run after your review)
+
+You asked for `make clean`, then `DOCKER_DEFAULT_PLATFORM=linux/amd64 make test`, on the arm64
+Mac with emulation.
+
+**Run 1 failed at startup. The cause was this host's image cache, not the app** (1 min 15 s,
+`make test exit=2`). All three images built for `linux/amd64`: `npm ci` from both lockfiles,
+`tsc -b && vite build`, and `playwright install --with-deps chromium`. The failure came when
+the database started:
+```
+Container jobdash-test-db-1 Error response from daemon: image with reference postgres:17-alpine
+was found but does not provide the specified platform (linux/amd64)
+!! Stack failed to become healthy. Logs:
+make test exit=2
+```
+- **Why:** `postgres:17-alpine` is only *run*, never used as a build base. Compose therefore
+  doesn't pull it when a local copy exists, and the local copy (from `make pull` earlier) only
+  had the arm64 variant.
+- **Why the evaluator won't hit it:** on a real x86_64 machine, Docker pulls the native amd64
+  variant. This only happens when emulating on a host that already has the arm64 image.
+- **Fix:** `docker pull --platform linux/amd64 postgres:17-alpine`, a host-side test step.
+  **The repo was not changed.**
+
+**Run 2, after that pull, passed** (21 s; images from run 1's cache):
+```
+==> Running Playwright E2E tests
+  ✓  1 [chromium] › tests/smoke.spec.ts:3:1 › dashboard loads and reaches the API (981ms)
+  1 passed (2.0s)
+==> All E2E tests passed
+make test exit=0
+```
+`docker image inspect` reported `linux/amd64` for `jobdash-test-backend`, `jobdash-test-frontend`
+and `jobdash-test-e2e`. No `jobdash-test` containers were left afterwards.
+
+**What this does and doesn't prove:**
+- It proves the lockfiles install on amd64. The arm64 → x64 native-binary question is
+  settled: rolldown, lightningcss and the TypeScript 7 binaries all worked. It also proves
+  the whole stack runs on amd64 images.
+- It doesn't fully rule out differences between QEMU emulation and real x86_64 hardware.
+  That gap is small for these images.
+
+**Side note:** during run 1, a main-stack `make up` / `make stop` happened (containers
+`jobdash-*-1` created 06:54:48 UTC). I didn't start it, and I assume it was you. It uses a
+separate Compose project and port, so it didn't affect the test. I didn't run `make clean`
+again, so as not to delete it.
+
+### Decisions after your review
+
+- **ESLint + `typescript-eslint`:** approved for Phase 2. If `typescript-eslint` doesn't
+  support TypeScript 7 yet, drop to TypeScript 5.x and log why.
+- **Keep** Vite 8, React 19.3 and TypeScript 7 for now, subject to the point above.
+- **`docs/prompt-log.md`:** you'll review it yourself.
+
 ### Errors hit and how they were fixed
 
 1. **`docker: command not found` in Claude Code's shell.** Docker Desktop was running, but its
@@ -169,12 +222,12 @@ Dockerfiles, `nginx.conf`, `entrypoint.sh` and `.dockerignore` files.
 
 ### To double-check / left unverified
 
-- **No lint script.** Should Phase 2 add ESLint (+ `typescript-eslint`, which is arguably a
-  separate dependency to approve)?
+- **No lint script yet.** ESLint + `typescript-eslint` are now approved for Phase 2 (see
+  "Decisions after your review").
 - **`docs/prompt-log.md` is untracked and was deliberately not committed.** The hook says to
   review it for anything private first.
-- **Not tested on x86_64 Linux,** only on arm64 macOS (Docker Desktop). The lockfile check
-  above is the mitigation.
+- **x86_64 is now tested under emulation.** `make test` passes with `linux/amd64` images; see
+  "x86_64 check" above. It has not been run on real x86_64 hardware.
 - `make clean` and `make build` were run after the log was first written:
   - `make clean` exited 0 and left no `jobdash` containers, volumes or images.
   - `make build` then exited 0 and rebuilt `jobdash-backend`, `jobdash-frontend` and
