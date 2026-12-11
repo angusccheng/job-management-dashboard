@@ -119,22 +119,34 @@ class StatusType(models.TextChoices):
 
 class Job(models.Model):
     name = CharField(max_length=255)
-    created_at = DateTimeField(auto_now_add=True, db_index=True)
+    created_at = DateTimeField(auto_now_add=True)
     updated_at = DateTimeField(auto_now=True)
     current_status = CharField(max_length=16, choices=StatusType.choices,
-                               default=StatusType.PENDING, db_index=True)  # denormalized, see below
+                               default=StatusType.PENDING)  # denormalized, see below
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            Index(fields=["-created_at", "-id"], name="job_created_id_idx"),
+            Index(fields=["current_status", "-created_at", "-id"], name="job_status_created_id_idx"),
+            Index(fields=["name", "id"], name="job_name_id_idx"),
+        ]
 
 class JobStatus(models.Model):
-    job = ForeignKey(Job, on_delete=CASCADE, related_name="statuses")
+    job = ForeignKey(Job, on_delete=CASCADE, related_name="statuses", db_index=False)
     status_type = CharField(max_length=16, choices=StatusType.choices)
     timestamp = DateTimeField(default=timezone.now)
     class Meta:
-        indexes = [Index(fields=["job", "-timestamp", "-id"])]
+        indexes = [Index(fields=["job", "-timestamp", "-id"], name="jobstatus_job_ts_id_idx")]
         ordering = ["-timestamp", "-id"]
 ```
 
-Add composite indexes on Job for the list queries: `("-created_at", "-id")` and
-`("current_status", "-created_at", "-id")`.
+The composite indexes serve the list queries: the default newest-first list, the status
+filter, and `ordering=name`/`-name`. Postgres can scan each one in either direction.
+
+**No single-column indexes** on `created_at`, `current_status` or `JobStatus.job`
+(`db_index=False`). The composite indexes already lead with those columns, so separate indexes
+would only slow down writes. The FK constraint is kept. This corrected an earlier draft of this
+section in Phase 1 (see `docs/ai-log.md`). Don't add these indexes back.
 
 **Design decision: denormalized `current_status`.** The spec defines the current status as the
 `status_type` of the latest `JobStatus`. `JobStatus` stays the source of truth and the full
@@ -142,8 +154,15 @@ history. `Job.current_status` is a cache of the latest value, kept in sync **onl
 `jobs/services.py`:
 
 - `create_job(name)`: in `transaction.atomic()`, creates the Job and its initial PENDING JobStatus.
-- `set_job_status(job, status_type)`: in `transaction.atomic()`, creates a JobStatus and updates
-  `job.current_status` (which also bumps `updated_at`). Uses `select_for_update()` on the job row.
+- `set_job_status(job, status_type)`: in `transaction.atomic()`:
+  - It locks the job row with `select_for_update()` **before** creating the JobStatus, so the
+    new row's timestamp is taken after the lock.
+  - It then updates `job.current_status` and saves with
+    `update_fields=["current_status", "updated_at"]`, which bumps `updated_at`.
+- `update_job(job, *, name=None, status_type=None)`: the PATCH path. It renames the job and/or
+  calls `set_job_status`, in one locked transaction.
+- `seed_jobs` is the one exception. For speed it writes with `bulk_create`, but it must keep the
+  same invariant, and its test checks that.
 
 Why: with millions of jobs, listing or filtering by status through a "latest child row" subquery
 is expensive. An indexed column makes list, filter and sort plain index scans. A test must
@@ -171,22 +190,41 @@ All endpoints are under `/api/`, use JSON, and return DRF's default error shapes
 | GET | `/api/jobs/` | – | 200 paginated list | See query params below. |
 | POST | `/api/jobs/` | `{"name": "..."}` | 201 Job | Creates an initial PENDING JobStatus. The name is trimmed, must be non-empty, max 255. Otherwise 400 `{"name": [...]}`. |
 | GET | `/api/jobs/<id>/` | – | 200 Job | 404 if missing. |
-| PATCH | `/api/jobs/<id>/` | `{"status_type": "RUNNING"}` (optional `"name"`) | 200 Job | A `status_type` always creates a new JobStatus, even if it equals the current one, because the spec says every update records an entry. Invalid value → 400. |
+| PATCH | `/api/jobs/<id>/` | `{"status_type": "RUNNING"}` and/or `{"name": "..."}` | 200 Job | A `status_type` always creates a new JobStatus, even if it equals the current one, because the spec says every update records an entry. Invalid value → 400 `{"status_type": [...]}`. `name` follows the POST rules; a rename bumps `updated_at` but records no status. Empty body → 400 `{"non_field_errors": [...]}`. 404 if missing. PUT → 405. |
 | DELETE | `/api/jobs/<id>/` | – | 204 | Cascades JobStatus rows. 404 if missing. |
 | GET | `/api/jobs/<id>/statuses/` | – | 200 list | Stretch goal: history, newest first. |
 
-**List query params:** `cursor`, `page_size` (default 50, max 200), `status` (one of the
-choices), `ordering` (`-created_at` default, `created_at`, `name`, `-name`), and optional
-`search` (name icontains; note it is not index-friendly at scale).
+**List query params:**
 
-**Pagination:** DRF `CursorPagination`. It needs no `COUNT(*)`, stays fast at deep pages and is
-stable when rows are inserted concurrently. The response is `{"next": url|null,
-"previous": url|null, "results": [...]}`. Every ordering must end with `id` as a unique
-tie-breaker. If user-selectable ordering does not work cleanly with cursor pagination, write a
-small custom pagination class or document the limitation. Do not silently fall back to offset
-pagination.
+| Param | Values | Invalid value |
+|---|---|---|
+| `cursor` | opaque; taken from `next`/`previous` | 404 `{"detail": "Invalid cursor"}`, also if it came from a different `ordering` |
+| `page_size` | default 50, capped at 200 | non-integer or ≤ 0 falls back to 50 (DRF's leniency) |
+| `status` | one of the choices | 400 `{"status": [...]}` |
+| `ordering` | `-created_at` (default), `created_at`, `name`, `-name` | 400 `{"ordering": [...]}` |
+| `search` | name icontains | n/a; note it is not index-friendly at scale |
 
-The list endpoint must use a fixed small number of queries (assert with `assertNumQueries`).
+**Pagination:** a custom keyset class, `jobs/pagination.py` (`JobKeysetPagination`). It owns
+ordering as well as paging, because a cursor only makes sense for the ordering it was made with.
+- **Why not DRF `CursorPagination`:** DRF positions the cursor on the first ordering field only.
+  It skips ties with an offset capped at 1000, which breaks `ordering=name` when many names
+  repeat.
+- **Cursor:** holds the full sort key `(field value, id)` plus a direction flag. Every ordering
+  ends with `id`, in the same direction as the field.
+- **WHERE clause:** `field <= v AND (field < v OR id < i)` (mirrored for ascending order). The
+  redundant bound gives Postgres an index condition.
+- **Cost:** no `COUNT(*)`, constant cost on deep pages, and stable when rows are inserted
+  concurrently.
+- **Response:** `{"next": url|null, "previous": url|null, "results": [...]}`.
+  - `next` and `previous` are **relative** URLs (`/api/jobs/?cursor=…`). nginx forwards `Host`
+    without the port, so absolute URLs would be wrong. Clients should use the links exactly as
+    given.
+  - `previous` is null on the first page and present on any page reached through a cursor
+    (the same approximation as DRF).
+- **Never** fall back to offset pagination.
+
+The list endpoint runs exactly **one** SQL query per page, whatever the page size, cursor or
+filter. The tests assert this with `assertNumQueries(1)`.
 
 ## 8. Backend conventions
 
@@ -203,7 +241,8 @@ The list endpoint must use a fixed small number of queries (assert with `assertN
   row and updates `current_status`; invalid status → 400; empty or whitespace name → 400;
   delete cascades; list returns the latest status; pagination works; filter by status; query
   count bound.
-- Run them with `make test-backend` (runs inside Docker against Postgres).
+- Run them with `make test-backend` (runs inside Docker against Postgres). It first runs
+  `makemigrations --check`, so a model change without a migration fails the target.
 - `seed_jobs --count N` management command: `bulk_create` in batches of about 10k, with
   realistic random statuses and timestamps. Used to show performance work.
 
