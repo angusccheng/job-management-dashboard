@@ -1,0 +1,399 @@
+import base64
+import json
+from datetime import timedelta
+from typing import Any
+from urllib.parse import urlsplit
+
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.test import APITestCase
+
+from jobs import services
+from jobs.models import Job, JobStatus, StatusType
+
+from .helpers import JobAssertions, make_jobs
+
+LIST_URL = reverse("job-list")
+JOB_FIELDS = {"id", "name", "current_status", "created_at", "updated_at"}
+
+
+def detail_url(job_id: int) -> str:
+    return reverse("job-detail", args=[job_id])
+
+
+class CreateJobApiTests(JobAssertions, APITestCase):
+    def test_create_returns_201_with_pending_job_and_status_row(self) -> None:
+        response = self.client.post(LIST_URL, {"name": "Fluid Dynamics Simulation"}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        body = response.json()
+        self.assertEqual(set(body), JOB_FIELDS)
+        self.assertEqual(body["name"], "Fluid Dynamics Simulation")
+        self.assertEqual(body["current_status"], "PENDING")
+        self.assertTrue(body["created_at"].endswith("Z"), body["created_at"])  # ISO-8601 UTC
+        job = Job.objects.get(pk=body["id"])
+        self.assertEqual(list(job.statuses.values_list("status_type", flat=True)), ["PENDING"])
+        self.assertCurrentStatusMatchesLatest(job)
+
+    def test_name_is_trimmed(self) -> None:
+        response = self.client.post(LIST_URL, {"name": "  Padded  "}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.json()["name"], "Padded")
+
+    def test_invalid_names_are_rejected_with_a_name_error(self) -> None:
+        cases: dict[str, dict[str, Any]] = {
+            "empty": {"name": ""},
+            "whitespace": {"name": "   \t "},
+            "missing": {},
+            "null": {"name": None},
+            "too long": {"name": "x" * 256},
+        }
+        for label, payload in cases.items():
+            with self.subTest(label):
+                response = self.client.post(LIST_URL, payload, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("name", response.json())
+        self.assertFalse(Job.objects.exists())
+
+    def test_max_length_applies_to_the_trimmed_name(self) -> None:
+        response = self.client.post(LIST_URL, {"name": f"  {'x' * 255}  "}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(response.json()["name"]), 255)
+
+
+class RetrieveJobApiTests(APITestCase):
+    def test_retrieve_returns_the_job(self) -> None:
+        job = services.create_job("Genome Alignment")
+
+        response = self.client.get(detail_url(job.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["id"], job.pk)
+        self.assertEqual(set(response.json()), JOB_FIELDS)
+
+    def test_missing_job_is_404(self) -> None:
+        self.assertEqual(self.client.get(detail_url(999_999)).status_code, status.HTTP_404_NOT_FOUND)
+
+
+class UpdateJobApiTests(JobAssertions, APITestCase):
+    def setUp(self) -> None:
+        self.job = services.create_job("Climate Model Ensemble")
+
+    def patch(self, payload: dict[str, Any], job_id: int | None = None) -> Response:
+        return self.client.patch(detail_url(job_id or self.job.pk), payload, format="json")
+
+    def test_status_change_records_history_and_updates_current_status(self) -> None:
+        past = timezone.now() - timedelta(hours=1)
+        Job.objects.filter(pk=self.job.pk).update(updated_at=past)
+
+        response = self.patch({"status_type": "RUNNING"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["current_status"], "RUNNING")
+        self.assertEqual(
+            list(self.job.statuses.values_list("status_type", flat=True)), ["RUNNING", "PENDING"]
+        )
+        self.job.refresh_from_db()
+        self.assertGreater(self.job.updated_at, past)
+        self.assertCurrentStatusMatchesLatest(self.job)
+
+    def test_same_status_still_records_a_new_entry(self) -> None:
+        response = self.patch({"status_type": "PENDING"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.job.statuses.count(), 2)
+        self.assertCurrentStatusMatchesLatest(self.job)
+
+    def test_invalid_status_is_400_and_records_nothing(self) -> None:
+        for value in ["DONE", "pending", "", None]:
+            with self.subTest(value=value):
+                response = self.patch({"status_type": value})
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("status_type", response.json())
+        self.assertEqual(self.job.statuses.count(), 1)
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.current_status, StatusType.PENDING)
+
+    def test_rename_only_records_no_status(self) -> None:
+        response = self.patch({"name": "  Renamed  "})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["name"], "Renamed")
+        self.assertEqual(self.job.statuses.count(), 1)
+
+    def test_blank_rename_is_400(self) -> None:
+        response = self.patch({"name": "  "})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("name", response.json())
+
+    def test_empty_body_is_400(self) -> None:
+        response = self.patch({})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("non_field_errors", response.json())
+
+    def test_missing_job_is_404(self) -> None:
+        response = self.patch({"status_type": "RUNNING"}, job_id=999_999)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_put_is_not_allowed(self) -> None:
+        response = self.client.put(
+            detail_url(self.job.pk), {"name": "x", "status_type": "RUNNING"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class DeleteJobApiTests(APITestCase):
+    def test_delete_returns_204_and_cascades_statuses(self) -> None:
+        job = services.create_job("Seismic Inversion")
+        services.set_job_status(job, StatusType.RUNNING)
+
+        response = self.client.delete(detail_url(job.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Job.objects.filter(pk=job.pk).exists())
+        self.assertFalse(JobStatus.objects.filter(job_id=job.pk).exists())
+
+    def test_delete_missing_job_is_404(self) -> None:
+        self.assertEqual(
+            self.client.delete(detail_url(999_999)).status_code, status.HTTP_404_NOT_FOUND
+        )
+
+
+class ListJobsApiTests(JobAssertions, APITestCase):
+    def get_list(self, url: str = LIST_URL, **params: Any) -> dict[str, Any]:
+        response = self.client.get(url, params)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        body: dict[str, Any] = response.json()
+        return body
+
+    def test_list_shape_and_newest_first_default(self) -> None:
+        jobs = make_jobs(["first", "second", "third"])
+
+        body = self.get_list()
+
+        self.assertEqual(set(body), {"next", "previous", "results"})
+        self.assertIsNone(body["next"])
+        self.assertIsNone(body["previous"])
+        self.assertEqual([j["id"] for j in body["results"]], [j.pk for j in reversed(jobs)])
+        self.assertEqual(set(body["results"][0]), JOB_FIELDS)
+
+    def test_list_returns_the_latest_status(self) -> None:
+        running, failed = make_jobs(["running", "failed"])
+        services.set_job_status(running, StatusType.RUNNING)
+        services.set_job_status(failed, StatusType.RUNNING)
+        services.set_job_status(failed, StatusType.FAILED)
+
+        statuses = {j["id"]: j["current_status"] for j in self.get_list()["results"]}
+
+        self.assertEqual(statuses, {running.pk: "RUNNING", failed.pk: "FAILED"})
+        self.assertCurrentStatusMatchesLatest(running)
+        self.assertCurrentStatusMatchesLatest(failed)
+
+    def test_empty_list(self) -> None:
+        self.assertEqual(self.get_list(), {"next": None, "previous": None, "results": []})
+
+
+class PaginationApiTests(APITestCase):
+    def walk_forward(self, **params: Any) -> list[list[int]]:
+        """Follow `next` links from the first page; return the ids of every page."""
+        pages: list[list[int]] = []
+        response = self.client.get(LIST_URL, params)
+        while True:
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+            body = response.json()
+            pages.append([j["id"] for j in body["results"]])
+            if body["next"] is None:
+                return pages
+            self.assertLess(len(pages), 100, "pagination does not terminate")
+            response = self.client.get(body["next"])
+
+    def walk_backward_from_last_page(self, **params: Any) -> list[list[int]]:
+        """Go to the last page via `next`, then follow `previous` back to the first page."""
+        body = self.client.get(LIST_URL, params).json()
+        while body["next"]:
+            body = self.client.get(body["next"]).json()
+        pages = [[j["id"] for j in body["results"]]]
+        while body["previous"]:
+            self.assertLess(len(pages), 100, "pagination does not terminate")
+            body = self.client.get(body["previous"]).json()
+            pages.append([j["id"] for j in body["results"]])
+        return list(reversed(pages))
+
+    def expected_ids(self, *order_by: str) -> list[int]:
+        return list(Job.objects.order_by(*order_by).values_list("id", flat=True))
+
+    def assert_pages(self, pages: list[list[int]], expected: list[int], page_size: int) -> None:
+        flat = [job_id for page in pages for job_id in page]
+        self.assertEqual(flat, expected, "every job exactly once, in order")
+        self.assertTrue(all(len(page) == page_size for page in pages[:-1]))
+
+    def test_next_links_visit_every_job_once_in_order(self) -> None:
+        make_jobs([f"job {i}" for i in range(7)])
+
+        pages = self.walk_forward(page_size=2)
+
+        self.assertEqual(len(pages), 4)
+        self.assert_pages(pages, self.expected_ids("-created_at", "-id"), page_size=2)
+
+    def test_previous_links_return_the_same_pages(self) -> None:
+        make_jobs([f"job {i}" for i in range(7)])
+
+        self.assertEqual(self.walk_backward_from_last_page(page_size=2), self.walk_forward(page_size=2))
+
+    def test_ties_on_created_at_span_pages_without_gaps_or_repeats(self) -> None:
+        make_jobs([f"job {i}" for i in range(10)])
+        tied = Job.objects.order_by("id")[2:9]  # 7 jobs share one created_at value
+        Job.objects.filter(pk__in=[j.pk for j in tied]).update(created_at=timezone.now())
+
+        for ordering, order_by in [("-created_at", ("-created_at", "-id")), ("created_at", ("created_at", "id"))]:
+            with self.subTest(ordering=ordering):
+                pages = self.walk_forward(page_size=2, ordering=ordering)
+                self.assert_pages(pages, self.expected_ids(*order_by), page_size=2)
+                self.assertEqual(
+                    self.walk_backward_from_last_page(page_size=2, ordering=ordering), pages
+                )
+
+    def test_ties_on_name_span_pages_without_gaps_or_repeats(self) -> None:
+        make_jobs(["beta"] * 7 + ["alpha", "gamma", "alpha"])
+
+        for ordering, order_by in [("name", ("name", "id")), ("-name", ("-name", "-id"))]:
+            with self.subTest(ordering=ordering):
+                pages = self.walk_forward(page_size=3, ordering=ordering)
+                self.assert_pages(pages, self.expected_ids(*order_by), page_size=3)
+                self.assertEqual(
+                    self.walk_backward_from_last_page(page_size=3, ordering=ordering), pages
+                )
+
+    def test_name_ordering_is_alphabetical(self) -> None:
+        make_jobs(["cherry", "apple", "banana"])
+
+        names = [j["name"] for j in self.client.get(LIST_URL, {"ordering": "name"}).json()["results"]]
+
+        self.assertEqual(names, ["apple", "banana", "cherry"])
+
+    def test_page_size_default_and_cap(self) -> None:
+        Job.objects.bulk_create(Job(name=f"bulk {i}") for i in range(201))
+
+        def page_len(**params: Any) -> int:
+            return len(self.client.get(LIST_URL, params).json()["results"])
+
+        self.assertEqual(page_len(), 50)
+        self.assertEqual(page_len(page_size=500), 200)
+        self.assertEqual(page_len(page_size=10), 10)
+        self.assertEqual(page_len(page_size="abc"), 50)
+        self.assertEqual(page_len(page_size=0), 50)
+
+    def test_links_are_relative_and_keep_query_params(self) -> None:
+        make_jobs([f"job {i}" for i in range(3)])
+
+        body = self.client.get(LIST_URL, {"page_size": 1, "status": "PENDING"}).json()
+        next_url = urlsplit(body["next"])
+
+        self.assertEqual((next_url.scheme, next_url.netloc), ("", ""))
+        self.assertEqual(next_url.path, LIST_URL)
+        self.assertIn("page_size=1", next_url.query)
+        self.assertIn("status=PENDING", next_url.query)
+        second = self.client.get(body["next"]).json()
+        self.assertEqual(urlsplit(second["previous"]).netloc, "")
+
+    def test_invalid_cursors_are_404(self) -> None:
+        make_jobs(["a", "b", "c"])
+        name_cursor = self.client.get(LIST_URL, {"page_size": 1, "ordering": "name"}).json()["next"]
+        wrong_types = base64.urlsafe_b64encode(
+            json.dumps({"o": "-created_at", "v": 5, "id": "x", "r": 0}).encode()
+        ).decode()
+        naive_time = base64.urlsafe_b64encode(
+            json.dumps({"o": "-created_at", "v": "2026-01-01T00:00:00", "id": 1, "r": 0}).encode()
+        ).decode()
+
+        for label, cursor in [
+            ("garbage", "not-a-cursor!"),
+            ("wrong types", wrong_types),
+            ("naive datetime", naive_time),
+        ]:
+            with self.subTest(label):
+                response = self.client.get(LIST_URL, {"cursor": cursor})
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        with self.subTest("cursor from another ordering"):
+            cursor = urlsplit(name_cursor).query.split("cursor=")[1].split("&")[0]
+            response = self.client.get(LIST_URL, {"cursor": cursor, "ordering": "-created_at"})
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_invalid_ordering_is_400(self) -> None:
+        response = self.client.get(LIST_URL, {"ordering": "current_status"})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("ordering", response.json())
+
+
+class FilterApiTests(APITestCase):
+    def test_filter_by_status(self) -> None:
+        pending, running, other_running = make_jobs(["pending", "running", "other running"])
+        services.set_job_status(running, StatusType.RUNNING)
+        services.set_job_status(other_running, StatusType.RUNNING)
+
+        response = self.client.get(LIST_URL, {"status": "RUNNING"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [j["id"] for j in response.json()["results"]], [other_running.pk, running.pk]
+        )
+
+    def test_filter_by_status_paginates_within_the_filter(self) -> None:
+        jobs = make_jobs([f"job {i}" for i in range(6)])
+        for job in jobs[::2]:
+            services.set_job_status(job, StatusType.COMPLETED)
+
+        first = self.client.get(LIST_URL, {"status": "COMPLETED", "page_size": 2}).json()
+        second = self.client.get(first["next"]).json()
+
+        ids = [j["id"] for j in first["results"] + second["results"]]
+        self.assertEqual(ids, [jobs[4].pk, jobs[2].pk, jobs[0].pk])
+        self.assertIsNone(second["next"])
+
+    def test_invalid_status_filter_is_400(self) -> None:
+        response = self.client.get(LIST_URL, {"status": "DONE"})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("status", response.json())
+
+    def test_search_is_case_insensitive_substring(self) -> None:
+        match, _, other_match = make_jobs(["Fluid Dynamics", "Protein Folding", "fluid mixing"])
+
+        response = self.client.get(LIST_URL, {"search": "FLUID"})
+
+        self.assertEqual(
+            [j["id"] for j in response.json()["results"]], [other_match.pk, match.pk]
+        )
+
+
+class ListQueryCountTests(APITestCase):
+    """The list endpoint runs one SQL query whatever the page size, cursor or filter."""
+
+    def test_query_count_does_not_grow_with_rows(self) -> None:
+        for total in (5, 50):
+            with self.subTest(total=total):
+                Job.objects.all().delete()
+                jobs = make_jobs([f"job {i}" for i in range(total)])
+                for job in jobs[::2]:
+                    services.set_job_status(job, StatusType.RUNNING)
+
+                with self.assertNumQueries(1):
+                    first = self.client.get(LIST_URL, {"page_size": 4})
+                self.assertEqual(first.status_code, status.HTTP_200_OK)
+
+                filtered = self.client.get(LIST_URL, {"page_size": 2, "status": "RUNNING"}).json()
+                with self.assertNumQueries(1):
+                    cursor_page = self.client.get(filtered["next"])
+                self.assertEqual(cursor_page.status_code, status.HTTP_200_OK)
+                running_total = len(jobs[::2])
+                self.assertEqual(len(cursor_page.json()["results"]), min(2, running_total - 2))
