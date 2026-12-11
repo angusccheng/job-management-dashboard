@@ -82,7 +82,8 @@ test-backend: ## Run Django unit tests inside Docker against Postgres
 	@set -uo pipefail; \
 	trap '$(DC_UNIT) down -v --remove-orphans >/dev/null 2>&1 || true' EXIT; \
 	$(DC_UNIT) build backend && \
-	$(DC_UNIT) run --rm backend python manage.py test --noinput -v 2
+	$(DC_UNIT) run --rm backend sh -c \
+	  'python manage.py makemigrations --check --dry-run && python manage.py test --noinput -v 2'
 
 dev-backend: ## Start db + backend with port 8000 published (for `npm run dev` in frontend/)
 	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait db backend
