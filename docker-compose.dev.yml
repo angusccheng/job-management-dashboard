@@ -1,0 +1,9 @@
+# Optional dev overlay (used only by `make dev-backend`): publishes the backend on the host
+# so the Vite dev server (npm run dev) can proxy /api to http://localhost:8000.
+# Not used by make up / make test, so evaluators never need port 8000 free.
+services:
+  backend:
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      DJANGO_DEBUG: "1"

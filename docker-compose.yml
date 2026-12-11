@@ -1,0 +1,79 @@
+name: jobdash
+
+# Every variable has a default, so no .env file is required (see .env.example).
+x-db-env: &db-env
+  POSTGRES_DB: ${POSTGRES_DB:-jobs}
+  POSTGRES_USER: ${POSTGRES_USER:-jobs}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobs}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      <<: *db-env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      <<: *db-env
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-insecure-dev-key-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,frontend}
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=2).status == 200 else 1)"
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # 127.0.0.1, not localhost: on alpine "localhost" may resolve to ::1 and nginx listens on IPv4
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  e2e:
+    build:
+      context: ./e2e
+    profiles: ["test"]
+    environment:
+      BASE_URL: http://frontend
+      CI: "1"
+    depends_on:
+      frontend:
+        condition: service_healthy
+    ipc: host  # recommended for Chromium in Docker (avoids shared-memory crashes)
+
+volumes:
+  pgdata:

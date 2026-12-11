@@ -1,0 +1,303 @@
+# CLAUDE.md: Job Management Dashboard (take-home)
+
+This file is the standing brief for every Claude Code session in this repo. Read it fully before
+doing anything. If an instruction here conflicts with a prompt, ask before proceeding.
+
+## 1. What this project is
+
+A take-home assignment for a Full-Stack Engineer role: a small "Job Management Dashboard" where
+users list, create, update the status of, and delete computational jobs.
+
+- Stack: **Django + DRF + PostgreSQL** backend, **React + TypeScript (Vite)** frontend,
+  **Playwright** E2E tests, everything orchestrated with **Docker Compose** and a **Makefile**.
+- Target effort: about 4 hours. Favour a complete, solid core over half-finished stretch goals.
+- AI use is encouraged **and must be documented** (prompts, how prompts were refined, what the
+  AI got wrong and how it was fixed). See section 11.
+- The original brief is at `docs/assignment.pdf` (git-ignored; never commit it).
+
+## 2. Non-negotiable constraints (read twice)
+
+The evaluator clones the repo on a clean Linux/macOS machine and runs **`make test`**.
+**If that fails, they stop evaluating.** Therefore:
+
+1. **Clean-machine rule.** The host has only `make`, `docker`, `docker compose` v2, `bash` and
+   internet access to DockerHub. No Makefile target may need Node, Python, psql, jq, curl or
+   anything else on the host. Everything runs inside containers.
+2. **`make test` is self-contained and repeatable.** From a fresh clone it must build all
+   images, start the stack, wait until it is healthy, run the Playwright tests, tear down, and
+   **exit non-zero on any failure**. Running `make test` twice in a row must pass both times.
+3. **Base images come from DockerHub only:** `postgres`, `python`, `node`, `nginx`.
+   Do **not** use `mcr.microsoft.com/playwright`: that is Microsoft's registry, not DockerHub.
+   The E2E image installs Chromium with `npx playwright install --with-deps chromium` on top of
+   `node:22-bookworm` instead.
+4. **No `.env` file is required.** Every variable in `docker-compose.yml` has a default.
+   `.env.example` documents them.
+5. **Do not rename the required Makefile targets:** `build`, `up`, `test`, `stop`, `clean`.
+   Extra targets are fine.
+6. **Lockfiles are committed** (`frontend/package-lock.json`, `e2e/package-lock.json`) because
+   the Dockerfiles use `npm ci`. Python deps are pinned in `backend/requirements.txt`.
+7. **Never say something works without running it.** Paste the relevant command output
+   (`make test`, test runner, `tsc`) when you report a step as done.
+
+## 3. Stack and versions (pinned Dec 2026)
+
+| Layer      | Choice                                   | Version / image            |
+|------------|------------------------------------------|----------------------------|
+| Database   | PostgreSQL                               | `postgres:17-alpine`       |
+| Backend    | Python, Django, DRF, django-filter, psycopg 3, gunicorn | `python:3.13-slim`, Django ~6.1, DRF ~3.18 |
+| Frontend   | Vite + React + TypeScript                | build: `node:22-alpine`, serve: `nginx:stable-alpine` |
+| Data layer | TanStack Query, TanStack Virtual         | latest stable              |
+| Routing    | React Router (only if doing the job-details stretch goal) | latest stable |
+| E2E        | Playwright (`@playwright/test`, exact version pin, Chromium only) | 1.66.x on `node:22-bookworm` |
+
+**Approved dependencies:** only the ones above plus dev tooling (ESLint, Prettier, Vitest,
+React Testing Library, `@testing-library/user-event`, `jsdom`). **Ask before adding anything else.**
+No UI component libraries; styling is CSS Modules with CSS custom properties.
+
+## 4. Repository layout
+
+```
+.
+├── CLAUDE.md
+├── Makefile                  # build / up / test / stop / clean (+ helpers)
+├── docker-compose.yml        # db, backend, frontend, e2e (profile "test")
+├── docker-compose.dev.yml    # optional: exposes backend on :8000 for Vite dev server
+├── .env.example
+├── README.md
+├── docs/
+│   ├── ai-log.md             # curated AI write-up (phases, mistakes, decisions)
+│   ├── prompt-log.md         # raw prompts, appended automatically by a hook (do not edit)
+│   ├── prompts.md            # the phased prompt playbook
+│   └── assignment.pdf        # git-ignored
+├── backend/
+│   ├── Dockerfile, entrypoint.sh, requirements.txt
+│   ├── manage.py
+│   ├── config/               # Django project: settings.py, urls.py, wsgi.py
+│   └── jobs/                 # the single Django app
+│       ├── models.py         # Job, JobStatus, StatusType
+│       ├── services.py       # create_job(), set_job_status(): all writes go through here
+│       ├── serializers.py
+│       ├── views.py          # JobViewSet + health view
+│       ├── filters.py, pagination.py, urls.py
+│       ├── management/commands/seed_jobs.py   # bulk seed for perf demo
+│       └── tests/            # test_models.py, test_api.py, test_services.py
+├── frontend/
+│   ├── Dockerfile, nginx.conf, package.json, vite.config.ts, tsconfig*.json
+│   └── src/
+│       ├── api/              # client.ts (typed fetch + ApiError), jobs.ts
+│       ├── types/            # job.ts (Job, StatusType, JOB_STATUSES as const)
+│       ├── hooks/            # useJobs, useCreateJob, useUpdateJobStatus, useDeleteJob
+│       ├── components/       # CreateJobForm, JobList, JobRow, StatusSelect, StatusBadge, ErrorBanner, EmptyState
+│       ├── pages/            # JobsPage (+ JobDetailPage if stretch)
+│       └── styles/           # tokens.css (CSS variables), global.css
+└── e2e/
+    ├── Dockerfile, package.json, playwright.config.ts
+    └── tests/                # jobs.spec.ts (+ helpers)
+```
+
+## 5. Architecture
+
+```
+Browser ──► frontend container (nginx :80, published on host :3000)
+              ├── /            → static React build (SPA fallback to index.html)
+              └── /api/*       → proxy_pass http://backend:8000
+                                  └── gunicorn + Django/DRF ──► db (Postgres :5432)
+```
+
+- Same origin for UI and API, so **no CORS configuration** is needed. Do not add django-cors-headers.
+- The frontend calls relative URLs (`/api/jobs/`). Never hard-code hosts.
+- Startup order is enforced by healthchecks: `db` healthy → `backend` healthy
+  (`GET /api/health/`) → `frontend` healthy → `e2e` runs.
+- The backend entrypoint runs `python manage.py migrate --noinput` and then starts gunicorn.
+
+## 6. Data model
+
+```python
+class StatusType(models.TextChoices):
+    PENDING = "PENDING"; RUNNING = "RUNNING"; COMPLETED = "COMPLETED"
+    FAILED = "FAILED"; CANCELLED = "CANCELLED"
+
+class Job(models.Model):
+    name = CharField(max_length=255)
+    created_at = DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = DateTimeField(auto_now=True)
+    current_status = CharField(max_length=16, choices=StatusType.choices,
+                               default=StatusType.PENDING, db_index=True)  # denormalized, see below
+
+class JobStatus(models.Model):
+    job = ForeignKey(Job, on_delete=CASCADE, related_name="statuses")
+    status_type = CharField(max_length=16, choices=StatusType.choices)
+    timestamp = DateTimeField(default=timezone.now)
+    class Meta:
+        indexes = [Index(fields=["job", "-timestamp", "-id"])]
+        ordering = ["-timestamp", "-id"]
+```
+
+Add composite indexes on Job for the list queries: `("-created_at", "-id")` and
+`("current_status", "-created_at", "-id")`.
+
+**Design decision: denormalized `current_status`.** The spec defines the current status as the
+`status_type` of the latest `JobStatus`. `JobStatus` stays the source of truth and the full
+history. `Job.current_status` is a cache of the latest value, kept in sync **only** through
+`jobs/services.py`:
+
+- `create_job(name)`: in `transaction.atomic()`, creates the Job and its initial PENDING JobStatus.
+- `set_job_status(job, status_type)`: in `transaction.atomic()`, creates a JobStatus and updates
+  `job.current_status` (which also bumps `updated_at`). Uses `select_for_update()` on the job row.
+
+Why: with millions of jobs, listing or filtering by status through a "latest child row" subquery
+is expensive. An indexed column makes list, filter and sort plain index scans. A test must
+assert that `current_status` always equals the latest `JobStatus`. The README must explain the
+trade-off, and the alternative (a `Subquery`/`OuterRef` annotation, fine at small scale).
+
+Other rules:
+- "Latest" means ordered by `(-timestamp, -id)`; the id breaks ties.
+- Deleting a Job cascades to its JobStatus rows (FK `on_delete=CASCADE`). Test this.
+- `USE_TZ = True`. The API returns ISO-8601 UTC; the frontend formats with `Intl.DateTimeFormat`.
+
+## 7. API contract
+
+All endpoints are under `/api/`, use JSON, and return DRF's default error shapes.
+
+**Job representation**
+```json
+{ "id": 42, "name": "Fluid Dynamics Simulation", "current_status": "RUNNING",
+  "created_at": "2026-12-10T23:00:00Z", "updated_at": "2026-12-10T23:05:00Z" }
+```
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/health/` | – | 200 `{"status":"ok"}` | Runs `SELECT 1`; returns 503 if the DB is unreachable. Used by the healthcheck. |
+| GET | `/api/jobs/` | – | 200 paginated list | See query params below. |
+| POST | `/api/jobs/` | `{"name": "..."}` | 201 Job | Creates an initial PENDING JobStatus. The name is trimmed, must be non-empty, max 255. Otherwise 400 `{"name": [...]}`. |
+| GET | `/api/jobs/<id>/` | – | 200 Job | 404 if missing. |
+| PATCH | `/api/jobs/<id>/` | `{"status_type": "RUNNING"}` (optional `"name"`) | 200 Job | A `status_type` always creates a new JobStatus, even if it equals the current one, because the spec says every update records an entry. Invalid value → 400. |
+| DELETE | `/api/jobs/<id>/` | – | 204 | Cascades JobStatus rows. 404 if missing. |
+| GET | `/api/jobs/<id>/statuses/` | – | 200 list | Stretch goal: history, newest first. |
+
+**List query params:** `cursor`, `page_size` (default 50, max 200), `status` (one of the
+choices), `ordering` (`-created_at` default, `created_at`, `name`, `-name`), and optional
+`search` (name icontains; note it is not index-friendly at scale).
+
+**Pagination:** DRF `CursorPagination`. It needs no `COUNT(*)`, stays fast at deep pages and is
+stable when rows are inserted concurrently. The response is `{"next": url|null,
+"previous": url|null, "results": [...]}`. Every ordering must end with `id` as a unique
+tie-breaker. If user-selectable ordering does not work cleanly with cursor pagination, write a
+small custom pagination class or document the limitation. Do not silently fall back to offset
+pagination.
+
+The list endpoint must use a fixed small number of queries (assert with `assertNumQueries`).
+
+## 8. Backend conventions
+
+- Business logic goes in `services.py`. Views and serializers stay thin. Serializers validate
+  input; views call services.
+- Use a `ModelViewSet` (or explicit generic views) with a router. Set `http_method_names` so
+  only the methods in the contract are exposed (no PUT).
+- Settings come from env vars with safe defaults: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` (default
+  off), `DJANGO_ALLOWED_HOSTS`, `POSTGRES_*`. Leave the Django admin out unless it is needed.
+- Set DRF `DEFAULT_RENDERER_CLASSES` to JSON only. The browsable API needs static files that
+  are not served with DEBUG off.
+- Logging goes to stdout. gunicorn: `--workers 3 --access-logfile -`.
+- Tests use `APITestCase` and cover: create → PENDING status row exists; PATCH creates a new
+  row and updates `current_status`; invalid status → 400; empty or whitespace name → 400;
+  delete cascades; list returns the latest status; pagination works; filter by status; query
+  count bound.
+- Run them with `make test-backend` (runs inside Docker against Postgres).
+- `seed_jobs --count N` management command: `bulk_create` in batches of about 10k, with
+  realistic random statuses and timestamps. Used to show performance work.
+
+## 9. Frontend conventions
+
+- `tsconfig`: `"strict": true`, `"noUncheckedIndexedAccess": true`, `"noImplicitOverride": true`.
+  No `any`. No `!` non-null assertions without a comment explaining why.
+- Status values have one source: `export const JOB_STATUSES = ["PENDING", ...] as const;
+  export type StatusType = typeof JOB_STATUSES[number];`
+- `api/client.ts`: a small typed `request<T>()` wrapper around `fetch`. It throws an `ApiError`
+  carrying `status`, a message and DRF field errors. Network failures become `ApiError`s too.
+- Data fetching uses TanStack Query:
+  - `useJobs(filters)` → `useInfiniteQuery` following `next` cursors.
+  - Mutations invalidate or update the jobs query, so the UI updates without a page reload.
+  - Status changes are optimistic, with rollback and an error message on failure.
+- **Large lists:** render with TanStack Virtual and fetch the next page when the user scrolls
+  near the end. Never load everything.
+- Form validation: the trimmed name is required, max 255. Show an inline error with
+  `aria-describedby`. Disable submit while the request is pending. Clear the field on success.
+  Map server 400 field errors onto the field.
+- Error handling: a list load failure shows an `ErrorBanner` with a Retry button. A failed
+  mutation shows a message on the row or near the form. Use `role="alert"` / `aria-live`.
+- Delete: use an inline two-step confirm ("Delete" → "Confirm?"), **not** `window.confirm`,
+  which blocks automation and is poor UX.
+- Status is shown as text plus colour (a `StatusBadge`), never colour alone.
+- Styling: CSS Modules with design tokens in `styles/tokens.css`. Clean, responsive (usable at
+  375px wide), visible focus states, loading skeletons, an empty state.
+- Testability: prefer accessible roles and labels. Add `data-testid` only where roles are
+  ambiguous (e.g. `data-testid="job-row"` with `data-job-id`).
+- Local hot-reload dev (optional, needs Node on the host): `make dev-backend` starts db and
+  backend with port 8000 published, then `cd frontend && npm run dev`. `vite.config.ts` proxies
+  `/api` → `http://localhost:8000`.
+
+## 10. E2E tests (Playwright)
+
+- `e2e/` is its own npm package with an **exact** `@playwright/test` version and a committed
+  lockfile. Chromium only. `baseURL` comes from `process.env.BASE_URL`, defaulting to
+  `http://localhost:3000` for running against `make up`.
+- Config: `fullyParallel: false` (one shared DB), `retries: 0` (a flaky test is a bug to fix,
+  not to hide), `reporter: [["list"], ["html", { open: "never" }]]`, `trace: "retain-on-failure"`.
+- Each test creates its own data with unique names (`E2E ${Date.now()}-${random}`) and never
+  relies on what other tests did or on list position, except "newest first".
+- Use web-first assertions (`await expect(locator).toHaveText(...)`). **Never** use
+  `waitForTimeout`.
+- Required flows:
+  1. Create a job → it appears in the list with status PENDING.
+  2. Change its status → the new status shows, and still shows after `page.reload()` (proves
+     it persisted).
+  3. Delete a job → it disappears, and stays gone after reload.
+  4. Submitting an empty or whitespace name shows a validation error and sends no request.
+  5. API failure → an error message is shown (use `page.route` to return a 500).
+- Check for flakiness with `make test && make test`.
+
+## 11. How to work in this repo (Claude Code)
+
+- **Plan first** for anything bigger than a small fix: list files to touch, approach and
+  risks, then implement.
+- Work in the phases in `docs/prompts.md`. Make small, focused commits using Conventional
+  Commits (`feat(backend): ...`, `test(e2e): ...`). **Never `git push`.**
+- After each phase, run what applies (`make test`, `make test-backend`,
+  `npx tsc --noEmit` / `npm run lint` in containers or locally) and report the real output.
+- **AI log duty.** At the end of each phase, append a section to `docs/ai-log.md` with: the
+  goal, what you did, **anything you got wrong or had to redo and how it was caught**,
+  decisions that need the human's review, and anything left unverified. Be honest and
+  specific; the human edits this into the README write-up.
+- Do not edit `docs/prompt-log.md`. A hook appends the human's raw prompts there.
+- If the same command fails twice, stop and explain the problem and options instead of trying
+  random fixes.
+- Do not change constraints in section 2, the Makefile target names, or the API contract
+  without asking.
+- Keep code readable over clever. Small functions, clear names, comments only where intent is
+  not obvious.
+
+## 12. Definition of done
+
+- [ ] Fresh clone → `make test` passes, **twice in a row**, and fails loudly when a test fails.
+- [ ] `make build`, `make up` (app on http://localhost:3000), `make stop` and `make clean` all work.
+- [ ] All core requirements: models, 4 endpoints, auto PENDING, status history rows, cascade
+      delete, Postgres, list, create, update status, delete, error handling, client validation,
+      dynamic UI, styling.
+- [ ] Backend unit tests pass (`make test-backend`). TypeScript compiles with no errors. Lint is clean.
+- [ ] README has: setup/run/test steps, architecture, API summary, **performance
+      considerations**, trade-offs and what I'd do next, **time spent**, **AI usage and prompt
+      engineering write-up**.
+- [ ] No secrets, `.env`, `node_modules`, build output or `docs/assignment.pdf` committed.
+
+## 13. Known pitfalls (check these)
+
+- nginx exits at startup if it cannot resolve `backend`. The frontend `depends_on` a healthy backend.
+- `DJANGO_DEBUG=0` requires `ALLOWED_HOSTS` to include `localhost`, `127.0.0.1`, `backend`, `frontend`.
+- Shell scripts must have LF line endings and be executable (`.gitattributes` enforces LF).
+- Use `docker compose` (v2), never `docker-compose`.
+- `make test` runs as a separate Compose project (`jobdash-test`) on host port 3100 with a fresh
+  database, so it does not clash with a running `make up` stack on port 3000.
+- Apple Silicon: all chosen images are multi-arch and `psycopg[binary]` ships arm64 wheels.
+  Do not add `platform:` overrides.
+- Do not `COPY` `node_modules` into images (see `.dockerignore`).

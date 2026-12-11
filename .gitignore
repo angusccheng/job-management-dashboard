@@ -1,0 +1,31 @@
+# Secrets / local config
+.env
+.claude/settings.local.json
+
+# The assignment brief stays local
+docs/assignment.pdf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.sqlite3
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Playwright
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
