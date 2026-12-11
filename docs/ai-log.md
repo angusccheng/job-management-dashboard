@@ -236,3 +236,165 @@ Dockerfiles, `nginx.conf`, `entrypoint.sh` and `.dockerignore` files.
 ### My notes
 
 _(yours)_
+
+## Phase 1: Backend models, services and API (2026-12-11, Claude Code, plan mode first)
+
+**Goal:** the real backend from CLAUDE.md §6–§8:
+- models and indexes;
+- a service layer that keeps the denormalized `current_status` in sync;
+- `/api/jobs/` CRUD with cursor pagination, a status filter and ordering;
+- `seed_jobs`;
+- APITestCase coverage.
+
+### What was done
+
+- **Models** (`jobs/models.py`, migration `0001_initial`, generated inside the container with a
+  bind mount):
+  - `StatusType`, `Job` and `JobStatus` as in §6.
+  - Job indexes:
+    - `job_created_id_idx (-created_at, -id)`
+    - `job_status_created_id_idx (current_status, -created_at, -id)`
+    - `job_name_id_idx (name, id)`
+  - JobStatus index: `jobstatus_job_ts_id_idx (job, -timestamp, -id)`.
+- **Services** (`jobs/services.py`):
+  - `create_job` creates the Job and its PENDING row in one transaction.
+  - `set_job_status`:
+    1. `select_for_update()` re-reads the job **before** the status row is created, so the
+       row's timestamp is taken after the lock.
+    2. It creates the JobStatus row, even when the status is unchanged.
+    3. It saves with `update_fields=["current_status", "updated_at"]`.
+  - `update_job` handles PATCH: rename and/or status change in one locked transaction.
+- **API:**
+  - `JobViewSet` on a `SimpleRouter`, with `http_method_names` excluding PUT.
+  - Input serializers (`JobCreateSerializer`, `JobUpdateSerializer`) are separate from the
+    output `JobSerializer`.
+  - `JobFilter` provides `status` (invalid value gives 400) and `search` (icontains).
+- **Custom keyset pagination** (`jobs/pagination.py`):
+  - The cursor holds `(ordering, field value, id, direction)` as base64url JSON.
+  - Allowed orderings are `-created_at` (default), `created_at`, `name` and `-name`. `id` is
+    always the tie-breaker, in the same direction as the field.
+  - The filter is `field <= v AND (field < v OR id < i)`. The redundant `<=` bound gives
+    Postgres an index condition.
+  - Each page is one query fetching `page_size + 1` rows, with no COUNT.
+  - Unknown ordering gives 400. A bad cursor, or one from another ordering, gives 404.
+  - `page_size` defaults to 50 and is capped at 200.
+- **`seed_jobs --count N [--batch-size] [--seed]`:**
+  - Realistic names from 15 job kinds plus a number.
+  - Weighted status paths that always start at PENDING, with strictly increasing timestamps
+    over the last 90 days.
+  - `current_status` and `updated_at` match the last entry.
+  - `bulk_create` in one transaction per batch.
+  - A context manager turns `auto_now_add`/`auto_now` off during the insert, then restores
+    them.
+- **Makefile:** `test-backend` now runs `makemigrations --check --dry-run` before the tests, so
+  a model change without a migration fails the build. No target names changed.
+- **Tests:** 51 in total (49 new). They live in `test_models.py`, `test_services.py`,
+  `test_api.py` and `test_seed.py`, and cover every §8 bullet:
+  - The invariant helper `assertCurrentStatusMatchesLatest` runs after create, PATCH, a
+    same-status PATCH, a random sequence of 20 changes, a timestamp tie, and on all 200 seeded
+    jobs.
+  - Pagination walks `next` and then `previous` and asserts every id appears exactly once, in
+    order. This includes 7 jobs sharing one `created_at` and 7 sharing one name, across pages.
+  - `assertNumQueries(1)` holds for 5 and 50 jobs, on the first page and on a filtered cursor
+    page.
+  - Rollback of both services is tested with a mocked failure, and `FOR UPDATE` is checked
+    with `CaptureQueriesContext`.
+
+### Verification (real output)
+
+`make test-backend` (the second run; see the errors below for the first):
+```
+No changes detected
+...
+Ran 51 tests in 0.340s
+OK
+```
+
+`make test` (only the Phase 0 smoke test so far; it proves the migration applies and the stack
+boots):
+```
+==> Running Playwright E2E tests
+  ✓  1 [chromium] › tests/smoke.spec.ts:3:1 › dashboard loads and reaches the API (179ms)
+  1 passed (525ms)
+==> All E2E tests passed
+make test exit=0
+```
+
+Manual check through nginx with `make up`. The commands were
+`seed_jobs --count 1000 --batch-size 400`, then `wget` inside the frontend container:
+```
+Seeded 400/1000 jobs / Seeded 800/1000 jobs / Seeded 1000/1000 jobs
+PAGE1: {"next":"/api/jobs/?cursor=eyJv...&page_size=2","previous":null,"results":[{"id":314,...},{"id":969,...}]}
+PAGE2 (via that relative next): {"next":"/api/jobs/?cursor=...","previous":"/api/jobs/?cursor=...","results":[{"id":364,...},{"id":171,...}]}
+?status=FAILED&ordering=name -> two FAILED jobs, "Climate Model Ensemble #07187", "#11779"
+POST {"name":"  manual check  "} -> {"id":1001,"name":"manual check","current_status":"PENDING",...}
+```
+Afterwards I deleted those 1001 test jobs from the main stack's database, so Phase 2 starts
+empty, and ran `make stop`.
+
+### Errors, redos and corrections
+
+1. **Wrong expectation in my own test.** The first `make test-backend` run failed with
+   `AssertionError: 1 != 2` in the query-count test:
+   - With 5 jobs only 3 are RUNNING, so the second page of 2 holds 1 row.
+   - The `assertNumQueries(1)` checks themselves passed.
+   - Fix: the test now computes the expected size. The code didn't change.
+2. **The plan said the timestamp-tie test would freeze `timezone.now`. That can't work.**
+   `JobStatus.timestamp`'s default holds a reference to the original `timezone.now` function,
+   and Django caches the default callable. The test instead forces identical timestamps with
+   `.update()`, then asserts the highest id wins. That's the same property, tested
+   differently.
+3. **I wrote `serializers.ModelSerializer[Job]` and then removed it before running.** I wasn't
+   sure DRF classes support generic subscripting at runtime. It never ran, so it's unknown
+   whether it would have failed.
+4. **The plan said `DefaultRouter`; I used `SimpleRouter`.** DefaultRouter adds an API root
+   view at `/api/` that nothing needs.
+5. **Redundant indexes (your correction).** My plan first deferred the redundant single-column
+   indexes to Phase 4. You had me remove them now. You also caught a leftover in the plan text
+   that still said `db_index` on `created_at`/`current_status`; the model was already right.
+
+### Decisions for you to review
+
+- **This corrects CLAUDE.md §6.**
+  - `Job.created_at` and `Job.current_status` have **no** `db_index=True`.
+  - `JobStatus.job` has `db_index=False`.
+  - The composite indexes already lead with those columns, so separate indexes would only
+    slow writes. The FK constraint is kept.
+  - CLAUDE.md §6 still shows `db_index=True`, so you may want to update it.
+- **Extra index `(name, id)`, which is not in §6.** You approved it in plan mode. It supports
+  `ordering=name`/`-name`.
+- **Custom keyset pagination instead of DRF `CursorPagination`.** You approved this in plan
+  mode. DRF positions the cursor on the first field only and skips ties with an offset
+  capped at 1000, which breaks name ordering when many names repeat.
+- **`next`/`previous` are relative URLs** (`/api/jobs/?cursor=…`):
+  - nginx sends `Host $host`, which has no port, so `build_absolute_uri()` would have produced
+    `http://localhost/api/...` (wrong port).
+  - DRF's `replace_query_param` re-sorts the query params in these links. That's harmless.
+- **`previous` uses the same approximation as DRF.** It is present on any page reached through
+  a forward cursor.
+- **PATCH accepts `name` and/or `status_type`.** An empty body gives
+  400 `{"non_field_errors": [...]}`. A rename bumps `updated_at` but adds no status row.
+- **Error codes:**
+  - Invalid `status` filter → 400 (django-filter's default).
+  - Invalid `ordering` → 400.
+  - Invalid cursor → 404 (DRF's convention).
+  - An unusable `page_size` falls back to 50 (DRF's leniency).
+- **`seed_jobs` writes directly with `bulk_create`**, bypassing the services for speed. Its
+  test checks it keeps the same invariant.
+- **On create, `updated_at` is a few microseconds after `created_at`** (`auto_now_add` and
+  `auto_now` each call `now()`). That's cosmetic.
+
+### Left unverified
+
+- **No EXPLAIN yet.** The index-friendly keyset form is designed for the indexes but hasn't
+  been measured. That is Phase 4, at 1M rows.
+- **Row locking hasn't been exercised with real concurrent transactions.** The test only
+  asserts that `FOR UPDATE` is issued. Django `TestCase` runs inside one transaction, so a
+  true race test would need `TransactionTestCase` and threads.
+- **`seed_jobs` has only been run at 1,000 (manual) and 200 (test) rows,** not 1M.
+- **E2E still covers only the smoke test.** The job flows are Phase 3.
+- **`docs/prompt-log.md` has hook-appended changes that I left uncommitted** for your review.
+
+### My notes
+
+_(yours)_
