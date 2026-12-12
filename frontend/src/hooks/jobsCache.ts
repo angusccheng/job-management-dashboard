@@ -20,6 +20,10 @@ export type JobsData = InfiniteData<JobsPage, string>;
  *
  * Fetches are cancelled first. A next-page fetch writes back the pages it started with, which
  * would silently undo an edit made in the meantime. JobList restarts it if it is still needed.
+ *
+ * The edits below assume the default list: no filter, newest first. Once filtering and sorting
+ * exist (Phase 5), a list whose key has a status or a non-default ordering must be invalidated
+ * here instead, or a job would stay in a list it no longer matches or appear in the wrong place.
  */
 export async function updateJobLists(
   queryClient: QueryClient,
