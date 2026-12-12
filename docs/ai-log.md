@@ -637,3 +637,110 @@ mine, and your four are unchanged. Your app was already running, so I left it up
 ### My notes
 
 _(yours)_
+
+## Phase 3: E2E tests (2026-12-12, Claude Code, plan mode first)
+
+**Goal:** replace the smoke test with real tests of the five flows in CLAUDE.md §10. They must not be
+flaky, and they must fail when the app is broken.
+
+### What was done
+
+- `e2e/tests/jobs.spec.ts` has 8 tests. `e2e/tests/helpers.ts` has the shared helpers. The smoke test
+  is gone, and its heading check is now in the create test.
+- **No app code changed.** The config, Dockerfile, Makefile and dependencies didn't either.
+- Only the create and validation tests use the form. The others set up their jobs through the API, so a
+  broken form doesn't fail every test.
+
+Some checks could pass without proving anything. These are the ones I designed around:
+
+| Check | How it could pass wrongly | What the test does |
+|---|---|---|
+| New job is at the top | It's the only job | Creates an older job first, and checks both positions |
+| Status was saved | The pill changes before the server answers | Waits for `aria-busy="false"`, then reloads |
+| Job stays deleted | No rows are shown while the list loads | Waits for another job's row first |
+| Invalid name sends nothing | The request could be sent a moment later, or the recorder could be broken | Creates a valid job next, and expects exactly that one POST |
+| Failed status rolls back | It's "Pending" before the change as well | Holds the 500 until "Running" has been seen |
+
+### Verification (real output)
+
+The suite 5 times in a row, in the e2e container (`npx playwright test --repeat-each=5`):
+```
+Running 40 tests using 1 worker
+  40 passed (15.1s)
+```
+
+`make test`, twice:
+```
+make test run 1 exit=0     8 passed (2.9s)
+make test run 2 exit=0     8 passed (2.9s)
+```
+No `jobdash-test` containers or volumes were left afterwards.
+
+**Break 1, the one you asked for:** `create_job` starts jobs as RUNNING.
+```
+  ✘  1 adds it to the top of the list as Pending
+  ✘  4 shows the new status and keeps it after a reload
+  ✘  5 rolls back and shows an error on the row when the server fails
+    Expected: "Pending"
+    Received: "Running"
+  3 failed
+  5 passed (18.2s)
+make test exit=2
+```
+
+**Break 2, my addition.** Break 1 says nothing about the other five tests. Tests 4 and 5 also stopped at
+their first check, before the reload and the rollback. So I broke six things at once, and each test
+failed at the check meant to catch its break:
+
+| Temporary break | Test | Failed at |
+|---|---|---|
+| An invalid name shows its error but is sent anyway | 2, 3 | The list of recorded POSTs |
+| The API answers with the new status but doesn't save it | 4 | "Running" after the reload |
+| A failed status change isn't rolled back | 5 | "Pending" after the error |
+| Delete never calls the server | 6 | The row being gone after the reload |
+| Cancel deletes the job | 7 | The trash button being back |
+| Retry does nothing | 8 | The job's row after Retry |
+
+```
+  7 failed
+  1 passed (29.9s)
+make test exit=2
+```
+
+Both breaks were reverted with `git checkout`. The app and tests then matched the commit, and
+`make test` passed again (exit 0, 8 passed).
+
+### Errors, redos and corrections
+
+1. **My first "5 times in a row" command ran nothing.** I had put the Docker command in a shell
+   variable, which zsh doesn't split into words. It failed with exit 127 and 0 tests. The type
+   check in the same command didn't run either. I only counted the rerun of both.
+2. **The plan's second break was too narrow.** It covered tests 2, 3, 6, 7 and 8 only. Break 1's output
+   showed that the reload and rollback checks in tests 4 and 5 hadn't been exercised, so I added breaks
+   for those.
+
+No test needed fixing: all 8 passed on their first run.
+
+### Decisions for you to review
+
+- **Type checking isn't part of `make test`.** Playwright runs TypeScript without checking it, and
+  `e2e/` doesn't list `typescript`. I checked once with a one-off `npx -p typescript@5.9 tsc --noEmit`
+  in the container (exit 0). Adding `typescript` as a dev dependency would make that repeatable, but
+  that needs your approval.
+- **`e2e/` has no lint either.** A missing `await` before an `expect` can make a test pass wrongly. I
+  searched for that by hand and found none.
+
+### Left unverified
+
+- **Not covered by E2E:** names over 255 characters, failed create and delete requests, a failed next
+  page, infinite scroll, and using the menu by keyboard or touch. Phase 2 checked these with scripts
+  that aren't committed.
+- **The Cancel test's "no DELETE sent" check was never seen to fail.** Break 2 made the test fail one
+  step earlier. The check that the job is still there after a reload covers the same behaviour.
+- **Chromium only,** as §10 says.
+- **Not rerun on amd64.** The Phase 0 emulation check only covered the smoke test.
+- **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
+
+### My notes
+
+_(yours)_
