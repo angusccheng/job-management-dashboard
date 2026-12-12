@@ -630,8 +630,9 @@ mine, and your four are unchanged. Your app was already running, so I left it up
   price of a tested, accessible menu.
 - **Tooltips are plain CSS,** because only the dropdown package was approved. They don't appear on
   touch screens.
-- **CLAUDE.md §4 and §9 and `docs/prompts.md` still mention `StatusSelect`,** and §9 still says
-  "Confirm?". I only changed §3, as you asked.
+- **CLAUDE.md §4 and §9 and `docs/prompts.md` now match this design** (you approved this
+  afterwards). §9 also lists the accessible names and the `aria-busy` save signal for Phase 3. The
+  Phase 2 prompt keeps its original wording, with a note under it, because it has already been used.
 
 ### My notes
 

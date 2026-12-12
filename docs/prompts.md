@@ -79,6 +79,9 @@ focus states. No `any`. Make sure `npm run build` passes with zero type errors, 
 still passes. Commit. Update docs/ai-log.md.
 ```
 
+Later change: a second round replaced `StatusSelect` with `StatusMenu` (Radix) and restyled the
+delete step. See "Round 2" in the Phase 2 section of `docs/ai-log.md`.
+
 ---
 
 ## Phase 3: E2E tests
@@ -113,7 +116,7 @@ limits), and what I'd do next at larger scale. Commit. Update docs/ai-log.md.
 Phase 5: stretch goals, in priority order, committing after each: (1) filtering by status and
 sorting by name/created date in the UI (the backend already supports it); (2) status-history
 endpoint + view; (3) job details page at /jobs/:id with React Router; (4) frontend unit tests
-with Vitest + React Testing Library for CreateJobForm and StatusSelect. Keep `make test` green
+with Vitest + React Testing Library for CreateJobForm and StatusMenu. Keep `make test` green
 after each one. Update docs/ai-log.md.
 ```
 

@@ -92,8 +92,10 @@ CSS custom properties.
 │       ├── api/              # client.ts (typed fetch + ApiError), jobs.ts
 │       ├── types/            # job.ts (Job, StatusType, JOB_STATUSES as const)
 │       ├── hooks/            # useJobs, useCreateJob, useUpdateJobStatus, useDeleteJob
-│       ├── components/       # CreateJobForm, JobList, JobRow, StatusSelect, StatusBadge, ErrorBanner, EmptyState
+│       ├── components/       # CreateJobForm, JobList, JobRow, StatusMenu, StatusBadge, DeleteConfirm,
+│       │                     # IconButton, ErrorBanner, EmptyState, ...
 │       ├── pages/            # JobsPage (+ JobDetailPage if stretch)
+│       ├── utils/            # time.ts, pointerInput.ts
 │       └── styles/           # tokens.css (CSS variables), global.css
 └── e2e/
     ├── Dockerfile, package.json, playwright.config.ts
@@ -270,13 +272,22 @@ filter. The tests assert this with `assertNumQueries(1)`.
   Map server 400 field errors onto the field.
 - Error handling: a list load failure shows an `ErrorBanner` with a Retry button. A failed
   mutation shows a message on the row or near the form. Use `role="alert"` / `aria-live`.
-- Delete: use an inline two-step confirm ("Delete" → "Confirm?"), **not** `window.confirm`,
-  which blocks automation and is poor UX.
+- Delete: use an inline two-step confirm, **not** `window.confirm`, which blocks automation and is
+  poor UX. The trash button turns the row soft red with "Delete this job?", a check (confirm) and
+  an X (cancel). The X sits where the trash was, so a double-click can't delete. Escape cancels.
 - Status is shown as text plus colour (a `StatusBadge`), never colour alone.
+- Changing status: the pill opens a `StatusMenu` (Radix). Save only when an item is chosen. Don't
+  use a native `<select>`: a stray key on a closed one saves a status and adds a history row.
 - Styling: CSS Modules with design tokens in `styles/tokens.css`. Clean, responsive (usable at
   375px wide), visible focus states, loading skeletons, an empty state.
 - Testability: prefer accessible roles and labels. Add `data-testid` only where roles are
   ambiguous (e.g. `data-testid="job-row"` with `data-job-id`).
+  - Accessible names: "Job name", "Create job", "Status for {name}" (opens the menu; its items are
+    `menuitemradio`, named by status label), "Delete {name}", "Confirm delete {name}", "Cancel".
+    Look for "Cancel" inside its row, because two rows can be confirming at once.
+  - The pill shows a new status before it is saved. The status button has `aria-busy="true"` until
+    the server answers, and a failed save rolls the text back. To prove a save, wait for the new
+    text, then `aria-busy="false"`, then check the text again.
 - Local hot-reload dev (optional, needs Node on the host): `make dev-backend` starts db and
   backend with port 8000 published, then `cd frontend && npm run dev`. `vite.config.ts` proxies
   `/api` → `http://localhost:8000`.
