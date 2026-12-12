@@ -127,3 +127,124 @@ Follow the "Redundant indexes removed" paragraph instead (no db_index on either)
 ````text
 Yes, update CLAUDE.md
 ````
+
+## 2026-12-11 23:50:05  ·  session `ca566b42`
+
+````text
+what are some job management dashbaords that exisst that i can draw inspiration from
+````
+
+## 2026-12-11 23:59:31  ·  session `ca566b42`
+
+````text
+
+
+<pasted_content id="e766">
+Phase 2: frontend. Follow CLAUDE.md §9 and the API contract in §7 (as updated after Phase 1).
+Start in plan mode: show me the component tree, the hooks, the API client types, how infinite
+scrolling follows the `next` cursor, and how optimistic status updates and rollback will work.
+
+Build: typed API client + ApiError, TanStack Query hooks, JobsPage with CreateJobForm (client
+validation + server error mapping), a virtualized infinite-scrolling JobList, JobRow with
+StatusSelect and inline two-step delete, StatusBadge, ErrorBanner with Retry, EmptyState and
+loading skeletons. Clean, responsive styling with CSS Modules + tokens. Accessible labels and
+focus states. No `any`.
+
+Design direction: a combination of GitHub Actions' workflow-runs list and Vercel's deployments
+list. Light theme, neutral greys, one accent colour, lots of white space, no heavy borders.
+- Compact table-like rows: status icon + job name on the left; status pill, relative time
+  ("3 min ago", full timestamp on hover) and actions on the right.
+- Status shown GitHub-Actions-style as icon + colour + text, never colour alone:
+  PENDING grey (hollow circle), RUNNING blue (animated spinner; respect
+  prefers-reduced-motion), COMPLETED green (check), FAILED red (cross),
+  CANCELLED muted grey (slash).
+- Icons: use lucide-react (approved). Add it to the approved dependencies in CLAUDE.md §3.
+  Decorative icons get aria-hidden; the status text carries the meaning.
+- Create-job form at the top of the page, inline (input + button on one row).
+- Small page header with the app title; subtle row hover; visible keyboard focus.
+
+Notes:
+- `next`/`previous` are RELATIVE URLs from the backend. Fetch them as-is; never build hosts.
+- ESLint with typescript-eslint is approved (decided in Phase 0). If it doesn't support
+  TypeScript 7, drop to TypeScript 5.x and log why. Add an `npm run lint` script.
+- Use accessible roles/labels so Phase 3's Playwright tests can find elements; add
+  data-testid only where roles are ambiguous.
+- Filtering/sorting UI is Phase 5. Don't build it now.
+
+Verify: `npm run build` and `npm run lint` with zero errors, then `make test` still passes.
+Then `make up`, seed about 500 jobs, and take screenshots of the page at 1280px and 375px
+wide (e.g. with Playwright in the e2e container). Look at them yourself and fix anything that
+looks broken or cramped. Clean up the seeded data and `make stop`. Commit in small steps.
+Update docs/ai-log.md with a Phase 2 section, including the design direction and the
+lucide-react choice I made.
+</pasted_content id="e766">
+
+````
+
+## 2026-12-12 01:28:09  ·  session `ca566b42`
+
+````text
+
+
+<pasted_content id="e766">
+Yes, fix the stray-keypress issue, but by replacing the native <select> instead of adding a
+save delay (see point 1). Keep the optimistic UI, and make sure Phase 3 Playwright tests can
+reliably wait for the save.
+
+My design decisions (log them in the ai-log):
+
+1. Status control: replace the native <select> with a custom dropdown menu using
+   @radix-ui/react-dropdown-menu (approved; add to CLAUDE.md §3). First confirm it supports
+   our React version (check its peer dependencies); if it doesn't, build the menu by hand
+   following the WAI-ARIA menu-button pattern instead, and log the decision.
+   - The trigger is the status pill (aria-label "Status for {name}").
+   - Each menu item shows its status icon + colour + label, with a check on the current
+     status.
+   - Style it to match: light, small soft shadow, rounded, fast fade/scale-in.
+   - A status is only saved when an item is chosen, so no save delay is needed. Remove any
+     delay logic rather than keeping both, and explain in the ai-log.
+   - If a row scrolls out of view (virtualized) while its menu is open, the menu must close
+     cleanly.
+
+2. Font: use Geist, Vercel's open-source font, self-hosted via @fontsource-variable/geist
+   (approved; add to CLAUDE.md §3). No Google Fonts CDN, so it works offline and looks the
+   same in the Linux test container as on a Mac. Use Geist Mono for timestamps if it helps.
+
+3. Icon buttons (lucide):
+   - Create: icon-only Plus button next to the input. aria-label "Create job" and a hover
+     tooltip "Create job". Enter in the input still submits.
+   - Delete: icon-only Trash2 button. aria-label "Delete {name}", tooltip "Delete".
+   - A small icon next to the app title.
+   Icons stay aria-hidden wherever visible text or an aria-label carries the meaning.
+
+4. Delete confirm, inline: clicking the trash turns the row a soft red with the text
+   "Delete this job?", an X (Cancel) icon button and a Check (Confirm) icon button
+   (aria-labels "Cancel" and "Confirm delete {name}"). Keep the existing safety rules:
+   Cancel sits where the trash was so a double-click can't delete, Escape cancels, focus
+   moves sensibly.
+
+5. Interaction feedback: subtle and fast (~120–150ms). Row background tint on hover; icon
+   buttons and the status pill get a hover background and a slight press-shrink on click
+   (scale ~0.94); the trash turns red on hover. Visible focus ring for keyboard users. All
+   motion (including the menu animation and spinner) disabled under prefers-reduced-motion.
+
+6. At 1280px the text and rows look too small. Slightly increase the base font size and
+   row height on desktop.
+
+Phase 3 locators will use these accessible names: "Job name", "Create job",
+"Status for {name}" (opens the menu; items are menuitemradio named by status label),
+"Delete {name}", "Confirm delete {name}", "Cancel".
+
+Retake the 1280px and 375px screenshots, including the open status menu, the delete-confirm
+state and hover. Look at them and fix anything off. Check keyboard use of the status menu
+(open, arrow keys, Enter, Escape). Then build, lint, `make test` twice, commit, and update
+the Phase 2 section of docs/ai-log.md.
+</pasted_content id="e766">
+
+````
+
+## 2026-12-12 01:55:09  ·  session `ca566b42`
+
+````text
+Yes, update them
+````
