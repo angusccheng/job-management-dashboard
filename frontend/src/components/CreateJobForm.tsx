@@ -1,9 +1,10 @@
+import { Plus } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../api/client.ts";
 import { useCreateJob } from "../hooks/useCreateJob.ts";
 import { type Job, JOB_NAME_MAX_LENGTH } from "../types/job.ts";
-import { Button } from "./Button.tsx";
 import styles from "./CreateJobForm.module.css";
+import { IconButton } from "./IconButton.tsx";
 
 /** Same rules as the API. Expects a trimmed name. */
 function validateName(name: string): string | null {
@@ -81,9 +82,15 @@ export function CreateJobForm({ onCreated }: { onCreated: (job: Job) => void }) 
           value={name}
           onChange={(event) => handleChange(event.target.value)}
         />
-        <Button type="submit" variant="primary" disabled={createJob.isPending}>
-          {createJob.isPending ? "Creating…" : "Create job"}
-        </Button>
+        <IconButton
+          type="submit"
+          icon={Plus}
+          label="Create job"
+          tooltip="Create job"
+          variant="primary"
+          isLoading={createJob.isPending}
+          disabled={createJob.isPending}
+        />
       </div>
       {error && (
         <p id={errorId} className={styles.error} role="alert">

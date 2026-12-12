@@ -16,7 +16,7 @@ export function ErrorBanner({ title, message, onRetry }: ErrorBannerProps) {
         <p className={styles.title}>{title}</p>
         <p>{message}</p>
       </div>
-      <Button variant="secondary" onClick={onRetry}>
+      <Button onClick={onRetry}>
         Retry
       </Button>
     </div>

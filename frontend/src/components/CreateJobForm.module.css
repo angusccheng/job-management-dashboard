@@ -34,9 +34,3 @@
   margin-top: var(--space-2);
   color: var(--color-danger);
 }
-
-@media (pointer: coarse) {
-  .input {
-    height: 2.5rem;
-  }
-}
