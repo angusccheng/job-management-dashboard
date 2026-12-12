@@ -1,0 +1,36 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.5rem;
+  padding: 0 var(--space-2) 0 0.625rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.badge[data-status="PENDING"] {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-text);
+}
+
+.badge[data-status="RUNNING"] {
+  background: var(--status-running-bg);
+  color: var(--status-running-text);
+}
+
+.badge[data-status="COMPLETED"] {
+  background: var(--status-completed-bg);
+  color: var(--status-completed-text);
+}
+
+.badge[data-status="FAILED"] {
+  background: var(--status-failed-bg);
+  color: var(--status-failed-text);
+}
+
+.badge[data-status="CANCELLED"] {
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled-text);
+}
