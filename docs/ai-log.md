@@ -758,7 +758,7 @@ _(yours)_
 - **Commit the measurement scripts.** I had planned to keep them throwaway. You asked for a `perf/` folder
   with its own guide, so the numbers can be reproduced. No Makefile targets, and `make test` doesn't run them.
 - **A separate Compose project** (`jobdash-perf`), so your main data couldn't be touched.
-- **Ask before changing app code or adding migrations.** None were changed. One case is left for you to decide.
+- **Ask before changing app code or adding migrations.** None were changed. The one case I had to ask about, you chose to leave.
 
 ### What was done
 
@@ -876,8 +876,8 @@ and volume matched what I recorded at the start. `make test`: exit 0, 8 passed. 
 
 - **Search stays as it is.** A trigram index is cheap and very effective here, but it needs a migration and a
   Postgres extension, and the UI has no search box. The README lists it as the first next step.
-- **Should status + name get its own index?** By my own limits this needs your decision, because the
-  rare-status test sorted. I'd leave it: it sorted 846 rows in 6.7 ms, far below 100 ms, and that time is too
+- **No index for status + name (your decision).** By my own limits I had to ask, because the rare-status
+  test sorted. I suggested leaving it, and you agreed: it sorted 846 rows in 6.7 ms, far below 100 ms, and that time is too
   high an estimate. An index on `(current_status, name, id)` should remove the sort, but it costs disk space
   and work on every status change. I haven't measured it.
 - **The subquery alternative isn't slow for common statuses** (0.45 ms). `current_status` pays off when few
