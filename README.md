@@ -71,7 +71,7 @@ million status entries. The scripts and instructions are in [`perf/`](perf/READM
 ### Measured with 1,000,000 jobs
 
 In Docker on my Mac (Apple M6, 12 CPUs and 8 GB for Docker, default Postgres settings). Times are for whole
-requests through nginx, one at a time, with the data already cached.
+requests through nginx, sent one at a time from inside the Docker network, with the data already cached.
 
 | Request | Median | p95 | Rows read |
 |---|---|---|---|
@@ -100,11 +100,13 @@ frame of 67 ms. Memory grew from 3.9 to 6.7 MB. Changing a status with all 5,000
   only slow query.
 - **Status filter + sort by name has no index of its own.** Postgres reads jobs in name order and skips the
   other statuses. That's fine when a status is common. With a status on 0.8% of jobs, it read about 6,000
-  rows, which still took only 0.9 ms. I didn't think that justified a fourth index.
+  rows in 0.9 ms. At 0.08%, it fetched all 846 matches and sorted them, in 6.7 ms. The cost grows with the
+  table, but I didn't think this justified a fourth index yet.
 - **`current_status` is a copy, so it could drift.** All API writes go through one service that locks the job
   and updates both, but nothing in the database enforces that. A manual SQL update could break it.
 - **Indexes cost space and write time.** The three list indexes take 167 MB, for a 92 MB table.
-- **Not measured:** many users at once, data that isn't cached, and slower disks or networks.
+- **Not measured:** many users at once, data that isn't cached, slower disks or networks, and a real screen
+  (the scroll test uses headless Chromium, without a GPU).
 
 ### What I'd do next at larger scale
 

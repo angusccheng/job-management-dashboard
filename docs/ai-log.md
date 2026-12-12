@@ -758,7 +758,7 @@ _(yours)_
 - **Commit the measurement scripts.** I had planned to keep them throwaway. You asked for a `perf/` folder
   with its own guide, so the numbers can be reproduced. No Makefile targets, and `make test` doesn't run them.
 - **A separate Compose project** (`jobdash-perf`), so your main data couldn't be touched.
-- **Ask before changing app code or adding migrations.** It didn't come up: nothing was slow enough.
+- **Ask before changing app code or adding migrations.** None were changed. One case is left for you to decide.
 
 ### What was done
 
@@ -769,7 +769,9 @@ _(yours)_
 - **No app code, migrations, Makefile or dependencies changed.**
 
 I set the limits for "slow" before measuring: p95 over 100 ms for lists (except search) or writes, over
-about 10,000 rows read or a sort, or scrolling that gets stuck. Nothing crossed them with the seeded data.
+about 10,000 rows read or a sort, or scrolling that gets stuck. With the seeded data, nothing crossed them.
+**One extra test did:** with a status made much rarer, status + name ordering sorted its matches. See
+"Decisions for you to review".
 
 ### Verification (real output)
 
@@ -865,14 +867,19 @@ and volume matched what I recorded at the start. `make test`: exit 0, 8 passed. 
 4. **1 ms per request looked too fast to be true,** so I checked it before using it. `curl` and Node got
    medians of 2.3 and 2.2 ms, all rows came back, and the writes were in the database. `current_status` also
    matched the history for all 1,000,000 jobs.
-5. **I expected the common search to stop early and look fast.** It didn't: Postgres guessed there would be
+5. **I first reported that nothing had crossed the limits,** and the README only gave the faster rare-status
+   result. A review before finishing caught it, and I corrected both.
+6. **I expected the common search to stop early and look fast.** It didn't: Postgres guessed there would be
    few matches and scanned the whole table.
 
 ### Decisions for you to review
 
 - **Search stays as it is.** A trigram index is cheap and very effective here, but it needs a migration and a
   Postgres extension, and the UI has no search box. The README lists it as the first next step.
-- **No index for status + name.** It wasn't slow at any of the sizes I tried.
+- **Should status + name get its own index?** By my own limits this needs your decision, because the
+  rare-status test sorted. I'd leave it: it sorted 846 rows in 6.7 ms, far below 100 ms, and that time is too
+  high an estimate. An index on `(current_status, name, id)` should remove the sort, but it costs disk space
+  and work on every status change. I haven't measured it.
 - **The subquery alternative isn't slow for common statuses** (0.45 ms). `current_status` pays off when few
   jobs match: 0.01 ms against 3.5 s. The README shows both.
 
