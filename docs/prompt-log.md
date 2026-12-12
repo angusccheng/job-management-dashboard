@@ -327,3 +327,73 @@ Briefly explain the tests
 ````text
 Yes, commit it
 ````
+
+## 2026-12-12 15:43:11  ·  session `d3bdc33e`
+
+````text
+
+
+<pasted_content id="cfca">
+Phase 4: performance at scale. Start in plan mode.
+
+Use a SEPARATE compose project (e.g. -p jobdash-perf) so my main jobdash data is untouched,
+and tear it down at the end.
+
+1. Seed 1,000,000 jobs with seed_jobs, then VACUUM ANALYZE. Report seed time and table/index
+   sizes.
+2. EXPLAIN (ANALYZE, BUFFERS) the real queries the API runs (capture the SQL Django
+   generates), for:
+   - first page, default ordering
+   - a deep cursor page (around row 500,000)
+   - ?status=FAILED, first page and deep page
+   - ?ordering=name and -name, first page and deep page
+   - ?status=FAILED&ordering=name (no dedicated index; measure whether it matters)
+   - ?search= (expected to scan; confirm and record the cost)
+   Confirm which index each query uses. For contrast, also time the equivalent OFFSET query
+   at row 500,000, to show why keyset pagination was chosen.
+3. Time real HTTP requests through nginx (e.g. 20 requests each, report median and p95) for
+   the list cases above, plus create, status change and delete.
+4. Frontend: with the 1M rows, scroll through a few thousand jobs in Playwright; confirm the
+   DOM row count stays small and nothing stalls.
+5. If something is slow, propose the fix and ASK before changing app code or adding
+   migrations.
+
+Then write the "Performance considerations" section of README.md: what was implemented and
+why (keyset pagination, composite indexes, denormalized current_status, no COUNT, virtualized
+infinite scroll, cache edits instead of refetching), a small table of measured numbers
+(note: measured in Docker on my Mac), honest trade-offs and limits (search scans, the
+filter+name combination, denormalization consistency), and what I'd do next at larger scale.
+Keep it concise and readable. Commit, and add a Phase 4 section to docs/ai-log.md.
+</pasted_content id="cfca">
+
+````
+
+## 2026-12-12 17:28:49  ·  session `d3bdc33e`
+
+````text
+<task-notification>
+<task-id>b9euxba1z</task-id>
+<tool-use-id>toolu_011C3GWjMmBatfCqMko1bSay</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/d3bdc33e-4784-4649-86f7-cd27ead1ad54/tasks/b9euxba1z.output</output-file>
+<status>completed</status>
+<summary>Background command "Seed 1,000,000 jobs, then VACUUM ANALYZE" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-12 17:40:58  ·  session `d3bdc33e`
+
+````text
+<task-notification>
+<task-id>b08d21lyo</task-id>
+<tool-use-id>toolu_01TsdgeBXgvoW3g8PQzdjda1</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/d3bdc33e-4784-4649-86f7-cd27ead1ad54/tasks/b08d21lyo.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the perf guide's commands from scratch" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-12 18:18:35  ·  session `d3bdc33e`
+
+````text
+Yes, leave it
+````
