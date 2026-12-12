@@ -647,7 +647,8 @@ flaky, and they must fail when the app is broken.
 
 - `e2e/tests/jobs.spec.ts` has 8 tests. `e2e/tests/helpers.ts` has the shared helpers. The smoke test
   is gone, and its heading check is now in the create test.
-- **No app code changed.** The config, Dockerfile, Makefile and dependencies didn't either.
+- **No app code changed.** The config, Dockerfile and Makefile didn't either. The one new dependency is
+  `typescript` in `e2e/`, added after your review (see below).
 - Only the create and validation tests use the form. The others set up their jobs through the API, so a
   broken form doesn't fail every test.
 
@@ -723,10 +724,13 @@ No test needed fixing: all 8 passed on their first run.
 
 ### Decisions for you to review
 
-- **Type checking isn't part of `make test`.** Playwright runs TypeScript without checking it, and
-  `e2e/` doesn't list `typescript`. I checked once with a one-off `npx -p typescript@5.9 tsc --noEmit`
-  in the container (exit 0). Adding `typescript` as a dev dependency would make that repeatable, but
-  that needs your approval.
+- **Type checking the tests is a separate step.** Playwright runs TypeScript without checking it. I
+  first checked with a one-off `npx -p typescript@5.9 tsc --noEmit` in the container (exit 0). You then
+  approved `typescript` `~5.9.3` (the frontend's version range) as a dev dependency, with an
+  `npm run typecheck` script.
+  - It passes on the real code, and fails with TS2322 (exit 2) on a deliberate type error.
+  - `make test` passed twice with the new lockfile (8 passed, exit 0).
+  - `make test` doesn't run the type check, so a type error alone won't fail it.
 - **`e2e/` has no lint either.** A missing `await` before an `expect` can make a test pass wrongly. I
   searched for that by hand and found none.
 
