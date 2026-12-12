@@ -483,7 +483,7 @@ run 2: make test exit=0
 Browser checks against `make up` with 500 seeded jobs, using throwaway Playwright scripts that are
 **not committed**. The final versions all passed:
 - **Scrolling:** all 500 jobs appeared exactly once, in 10 requests. At most 32 rows were in the DOM
-  at 1280px and 25 at 375px.
+  at 1280px and 26 at 375px.
 - **Optimistic update:** the pill changed before the server answered. A 500 rolled it back without
   touching another row that had changed meanwhile.
 - **Errors:** first load, next page, create (400, 503, offline), status change and delete. The
@@ -506,8 +506,8 @@ Afterwards I deleted all 503 rows (the database was empty before I started) and 
    prove the test catches it. The test failed, but at a step that only exists because of the cancel.
    A sharper test checks just the final status: without the cancel a saved "Running" turned back
    into "Pending", and with it the status held.
-4. **Two keyboard-test failures of my own making** were not app bugs: an extra Enter opened the
-   select's popup in Linux Chromium. I corrected the script.
+4. **One keyboard check failed because of my script, not the app:** an extra Enter opened the
+   select's popup in Linux Chromium. I corrected the script and it passed.
 5. **Rows at 375px were taller than "compact" should be.** I reduced the padding.
 
 ### Decisions for you to review
@@ -522,11 +522,13 @@ Afterwards I deleted all 503 rows (the database was empty before I started) and 
 
 ### Known limits
 
-- **Arrow keys on a closed select:** in Chrome on Windows and Linux, each press changes the value at
-  once, so each one saves a status and adds a history row. Opening the list first avoids this.
-- **A row's error can overlap the next row for one frame** while the virtualizer re-measures it.
-- **Keyboard focus is lost if the focused row is scrolled far out of view,** because virtualization
-  removes it from the DOM.
+- **Keyboard on a closed select:** in Linux Chromium, typing a letter changed the value at once, so
+  it saves a status and adds a history row. Arrow keys should behave the same there and on Windows
+  (not tested). Opening the list first avoids this.
+- **A row's error can overlap the next row for one frame** while the virtualizer re-measures it
+  (measured frame by frame).
+- **Keyboard focus should be lost if the focused row is scrolled far out of view,** because
+  virtualization removes it from the DOM (not tested).
 
 ### Left unverified
 
