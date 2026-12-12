@@ -415,3 +415,126 @@ make test-backend exit=2
 ### My notes
 
 _(yours)_
+
+## Phase 2: Frontend (2026-12-12, Claude Code, plan mode first)
+
+**Goal:** replace the Phase 0 health page with the real dashboard: list, create, change status and
+delete, with error handling, virtualization and infinite scroll. Filter and sort UI is Phase 5.
+
+### Your choices
+
+- **Design direction:** a mix of GitHub Actions' workflow-runs list and Vercel's deployments list.
+  Light theme, neutral greys, one accent colour, white space, no heavy borders, compact rows. You
+  also set the icon and colour for each status, the inline create form, and relative times with the
+  full timestamp on hover.
+- **Icons: `lucide-react`.** Your pick. It's now in the approved list in CLAUDE.md §3.
+- **Phase 5 compatibility** (your addition when approving the plan): the list query key includes
+  the filter and ordering, and the cache helpers stay easy to extend. In Phase 5, a list with a
+  filter or non-default ordering will be invalidated instead of edited in place.
+
+### What was done
+
+- **Tooling:**
+  - `npm run lint` runs ESLint with type-aware `typescript-eslint` rules and the React hooks rules,
+    and allows zero warnings.
+  - **TypeScript went from 7.0 to `~5.9.3`.** `typescript-eslint` 8.75 needs
+    `typescript >=4.8.4 <6.1.0`, and its canary has the same range.
+  - The lockfile was regenerated in `node:22-alpine` and still has the linux-x64 gnu and musl
+    binaries.
+- **API client:** `request<T>()` turns HTTP errors, DRF field errors, non-JSON error pages and
+  network failures into `ApiError`.
+- **Infinite scroll:** `useInfiniteQuery` fetches the relative `next` URL exactly as given.
+  `useWindowVirtualizer` renders only the rows near the viewport.
+- **Cache edits:** the key is `["jobs","list",{status,ordering}]`. Every edit goes through
+  `updateJobLists` in `hooks/jobsCache.ts`, which is where the Phase 5 branch belongs. Mutations
+  edit the cache in place, because invalidating an infinite list refetches every loaded page.
+- **Optimistic status change:** the new status shows at once. On failure only that row is rolled
+  back, and the message appears on the row.
+- **Status pill:** a native `<select>` lies over the `StatusBadge`, so the pill is the control.
+- **Delete:** "Delete", then "Confirm?" and "Cancel". Cancel takes the spot where Delete was, so a
+  double-click can't delete a job.
+- **Accessibility:** labelled controls, managed focus, one live region, a spinner that stops under
+  `prefers-reduced-motion`, and colour contrast that I calculated (WCAG AA).
+- **Smoke test:** it looked for "API: ok", which no longer exists. It now checks the heading, the
+  job-name input, and that the list or the empty state appears. Phase 3 replaces it.
+
+### Verification (real output)
+
+`npm run build` and `npm run lint`, in `node:22-alpine`:
+```
+✓ 2300 modules transformed.
+dist/assets/index-BaBU1wKV.css    8.85 kB │ gzip:  2.46 kB
+dist/assets/index-vAKzWAgp.js   314.18 kB │ gzip: 97.59 kB
+build exit=0
+> eslint . --max-warnings 0
+lint exit=0
+```
+Lint does fail when it should. A deliberate `any`, a `!` and a conditional hook were each reported
+as errors (then removed).
+
+`make test`, twice, on the committed code:
+```
+run 1: make test exit=0
+  ✓  1 [chromium] › tests/smoke.spec.ts:3:1 › dashboard loads and reaches the API (85ms)
+run 2: make test exit=0
+  ✓  1 [chromium] › tests/smoke.spec.ts:3:1 › dashboard loads and reaches the API (95ms)
+```
+
+Browser checks against `make up` with 500 seeded jobs, using throwaway Playwright scripts that are
+**not committed**. The final versions all passed:
+- **Scrolling:** all 500 jobs appeared exactly once, in 10 requests. At most 32 rows were in the DOM
+  at 1280px and 25 at 375px.
+- **Optimistic update:** the pill changed before the server answered. A 500 rolled it back without
+  touching another row that had changed meanwhile.
+- **Errors:** first load, next page, create (400, 503, offline), status change and delete. The
+  first-load error appeared after about 0.8 s.
+- **Form:** empty, whitespace-only and 256-character names showed an error and sent no request.
+- **Keyboard only:** create, change status and delete.
+- **Layout:** no sideways scrolling or overlapping controls at 1280, 700, 375 and 320px.
+
+Afterwards I deleted all 503 rows (the database was empty before I started) and ran `make stop`.
+
+### Errors, redos and corrections
+
+1. **Delete confirm covered the time at 375px.** The automated checks passed; I only saw it in the
+   screenshot. Fix: the time is hidden during the confirm step, and at 320px the buttons get their
+   own line. I then added a check for overlapping controls.
+2. **Confirm buttons were about 5px wider than their column at 1280px.** Also found in a screenshot.
+   Fix: a wider column.
+3. **My first proof of the race fix was weak.** A next-page load that is already in flight can undo
+   a status change, so list fetches are cancelled before every cache edit. I removed the cancel to
+   prove the test catches it. The test failed, but at a step that only exists because of the cancel.
+   A sharper test checks just the final status: without the cancel a saved "Running" turned back
+   into "Pending", and with it the status held.
+4. **Two keyboard-test failures of my own making** were not app bugs: an extra Enter opened the
+   select's popup in Linux Chromium. I corrected the script.
+5. **Rows at 375px were taller than "compact" should be.** I reduced the padding.
+
+### Decisions for you to review
+
+- **Failed reads retry once, after 500 ms, and 4xx never.** TanStack's default of 3 retries would
+  delay the error by about 7 s, longer than Playwright's 5 s timeout in Phase 3.
+- **No refetch when the tab regains focus.** It would reload every loaded page. The cost is that
+  changes made elsewhere only show after a reload.
+- **A 404 on delete counts as success,** because the job is already gone.
+- **Success responses aren't validated at runtime.** They're trusted to match the contract, since
+  no validation library is approved.
+
+### Known limits
+
+- **Arrow keys on a closed select:** in Chrome on Windows and Linux, each press changes the value at
+  once, so each one saves a status and adds a history row. Opening the list first avoids this.
+- **A row's error can overlap the next row for one frame** while the virtualizer re-measures it.
+- **Keyboard focus is lost if the focused row is scrolled far out of view,** because virtualization
+  removes it from the DOM.
+
+### Left unverified
+
+- **Only Chromium was tested.** No Safari, Firefox, real phone or screen reader.
+- **Only 500 rows.** Smoothness at 1,000,000 is Phase 4.
+- **No committed tests for these behaviours yet.** Phase 3 adds E2E tests, Phase 5 component tests.
+- **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
+
+### My notes
+
+_(yours)_
