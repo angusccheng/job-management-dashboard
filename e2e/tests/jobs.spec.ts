@@ -1,0 +1,186 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  chooseStatus,
+  createJobViaApi,
+  expectStatusSaved,
+  jobNameInput,
+  jobRow,
+  JOBS_PATH,
+  rowButton,
+  statusButton,
+  submitJobForm,
+  uniqueName,
+} from "./helpers";
+
+/** What Django sends for an unhandled exception with DEBUG off. */
+const SERVER_ERROR = {
+  status: 500,
+  contentType: "text/html",
+  body: "<h1>Server Error (500)</h1>",
+};
+
+/** The bodies of all requests the page sends with this method and path, from now on. */
+function recordRequests(page: Page, method: string, path: string): unknown[] {
+  const bodies: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === method && new URL(request.url()).pathname === path) {
+      bodies.push(request.postDataJSON());
+    }
+  });
+  return bodies;
+}
+
+test.describe("creating a job", () => {
+  test("adds it to the top of the list as Pending", async ({ page, request }) => {
+    const olderJob = await createJobViaApi(request);
+    const name = uniqueName();
+
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Job Management Dashboard", exact: true }),
+    ).toBeVisible();
+    await expect(jobRow(page, olderJob.name)).toHaveAttribute("aria-posinset", "1");
+
+    await submitJobForm(page, name);
+
+    await expect(jobRow(page, name)).toHaveAttribute("aria-posinset", "1");
+    await expect(jobRow(page, olderJob.name)).toHaveAttribute("aria-posinset", "2");
+    await expect(statusButton(page, name)).toHaveText("Pending");
+    await expect(jobNameInput(page)).toHaveValue("");
+
+    await page.reload();
+
+    await expect(jobRow(page, name)).toHaveAttribute("aria-posinset", "1");
+    await expect(statusButton(page, name)).toHaveText("Pending");
+  });
+
+  const invalidNames = [
+    { description: "an empty", value: "" },
+    { description: "a whitespace-only", value: "   " },
+  ];
+  for (const { description, value } of invalidNames) {
+    test(`rejects ${description} name without sending a request`, async ({ page }) => {
+      const createRequests = recordRequests(page, "POST", JOBS_PATH);
+      await page.goto("/");
+
+      await submitJobForm(page, value);
+
+      // The server words this error differently, so this text can only come from the form itself.
+      await expect(page.getByRole("alert")).toHaveText("Enter a job name.");
+      await expect(jobNameInput(page)).toHaveAttribute("aria-invalid", "true");
+
+      // Then create a valid job. If its request is the only one recorded, the recorder works and
+      // the invalid name was not sent late either.
+      const validName = uniqueName();
+      await submitJobForm(page, validName);
+      await expect(jobRow(page, validName)).toBeVisible();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(createRequests).toEqual([{ name: validName }]);
+    });
+  }
+});
+
+test.describe("changing a job's status", () => {
+  test("shows the new status and keeps it after a reload", async ({ page, request }) => {
+    const { name } = await createJobViaApi(request);
+    await page.goto("/");
+    // Choosing the current status does nothing, so make sure this is a real change.
+    await expect(statusButton(page, name)).toHaveText("Pending");
+
+    await chooseStatus(page, name, "Running");
+    await expectStatusSaved(page, name, "Running");
+
+    await page.reload();
+    await expect(statusButton(page, name)).toHaveText("Running");
+  });
+
+  test("rolls back and shows an error on the row when the server fails", async ({
+    page,
+    request,
+  }) => {
+    const { id, name } = await createJobViaApi(request);
+
+    // Hold the response until the optimistic status has been seen, so there is nothing to race.
+    let sendResponse: () => void = () => undefined;
+    const responseHeld = new Promise<void>((resolve) => {
+      sendResponse = resolve;
+    });
+    await page.route(`**${JOBS_PATH}${id}/`, async (route) => {
+      await responseHeld;
+      await route.fulfill(SERVER_ERROR);
+    });
+
+    await page.goto("/");
+    const status = statusButton(page, name);
+    await expect(status).toHaveText("Pending");
+
+    await chooseStatus(page, name, "Running");
+    await expect(status).toHaveText("Running");
+    await expect(status).toHaveAttribute("aria-busy", "true");
+
+    sendResponse();
+
+    await expect(jobRow(page, name).getByRole("alert")).toContainText(
+      "Couldn't change the status.",
+    );
+    await expect(status).toHaveText("Pending");
+    await expect(status).toHaveAttribute("aria-busy", "false");
+  });
+});
+
+test.describe("deleting a job", () => {
+  test("removes it for good once confirmed", async ({ page, request }) => {
+    const otherJob = await createJobViaApi(request);
+    const { name } = await createJobViaApi(request);
+    await page.goto("/");
+
+    await rowButton(page, name, `Delete ${name}`).click();
+    await rowButton(page, name, `Confirm delete ${name}`).click();
+
+    // Not optimistic: the row only goes away once the server has answered.
+    await expect(jobRow(page, name)).toHaveCount(0);
+    await expect(jobRow(page, otherJob.name)).toBeVisible();
+
+    await page.reload();
+
+    // Wait for the list first: no job is on the page while it is still loading.
+    await expect(jobRow(page, otherJob.name)).toBeVisible();
+    await expect(jobRow(page, name)).toHaveCount(0);
+  });
+
+  test("keeps it when cancelled", async ({ page, request }) => {
+    const { id, name } = await createJobViaApi(request);
+    const deleteRequests = recordRequests(page, "DELETE", `${JOBS_PATH}${id}/`);
+    await page.goto("/");
+
+    await rowButton(page, name, `Delete ${name}`).click();
+    await expect(rowButton(page, name, `Confirm delete ${name}`)).toBeVisible();
+    await rowButton(page, name, "Cancel").click();
+
+    await expect(rowButton(page, name, `Confirm delete ${name}`)).toHaveCount(0);
+    await expect(rowButton(page, name, `Delete ${name}`)).toBeVisible();
+
+    await page.reload();
+    await expect(jobRow(page, name)).toBeVisible();
+    expect(deleteRequests).toEqual([]);
+  });
+});
+
+test("a failed list load shows an error, and Retry recovers", async ({ page, request }) => {
+  const { name } = await createJobViaApi(request);
+  // Fails every attempt, because the app retries a failed load once by itself.
+  const isJobList = (url: URL) => url.pathname === JOBS_PATH;
+  await page.route(isJobList, (route) => route.fulfill(SERVER_ERROR));
+
+  await page.goto("/");
+
+  const errorBanner = page.getByRole("alert").filter({ hasText: "Couldn't load jobs" });
+  await expect(errorBanner).toBeVisible();
+  await expect(jobRow(page, name)).toHaveCount(0);
+
+  await page.unroute(isJobList);
+  await errorBanner.getByRole("button", { name: "Retry", exact: true }).click();
+
+  await expect(jobRow(page, name)).toBeVisible();
+  await expect(errorBanner).toHaveCount(0);
+});
