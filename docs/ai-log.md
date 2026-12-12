@@ -748,3 +748,142 @@ No test needed fixing: all 8 passed on their first run.
 ### My notes
 
 _(yours)_
+
+## Phase 4: Performance with 1,000,000 jobs (2026-12-12, Claude Code, plan mode first)
+
+**Goal:** measure the design at 1,000,000 jobs, and replace the README's performance TODO with real numbers.
+
+### Your choices
+
+- **Commit the measurement scripts.** I had planned to keep them throwaway. You asked for a `perf/` folder
+  with its own guide, so the numbers can be reproduced. No Makefile targets, and `make test` doesn't run them.
+- **A separate Compose project** (`jobdash-perf`), so your main data couldn't be touched.
+- **Ask before changing app code or adding migrations.** It didn't come up: nothing was slow enough.
+
+### What was done
+
+- `perf/explain.py` sends each URL through the real view, captures the SQL and explains that. No query was
+  written by hand. Deep cursors are built with the app's own code.
+- `perf/http_bench.py` times requests through nginx. `perf/scroll.spec.ts` scrolls through 5,000 jobs.
+- README: the "Performance considerations" section.
+- **No app code, migrations, Makefile or dependencies changed.**
+
+I set the limits for "slow" before measuring: p95 over 100 ms for lists (except search) or writes, over
+about 10,000 rows read or a sort, or scrolling that gets stuck. Nothing crossed them with the seeded data.
+
+### Verification (real output)
+
+The final numbers come from a run that started with an empty database and used only the commands in
+`perf/README.md`. Seeding took 52.8 s, for 1,000,000 jobs and 2,509,546 status rows.
+
+| Table or index | Size |
+|---|---|
+| `jobs_job` / `jobs_jobstatus` | 92 MB / 149 MB |
+| `job_created_id_idx` | 39 MB |
+| `job_status_created_id_idx` | 57 MB |
+| `job_name_id_idx` | 71 MB |
+| `jobstatus_job_ts_id_idx` | 97 MB |
+| Primary keys (jobs / statuses) | 21 MB / 54 MB |
+
+`python -m perf.explain` (database time only):
+```
+query                                          median ms    max ms   rows read   buffers  access
+default, first page                                 0.02      0.07          51        54  job_created_id_idx
+default, row 500,000                                0.02      0.07          52        55  job_created_id_idx
+status=FAILED, first page                           0.02      0.07          51        54  job_status_created_id_idx
+status=FAILED, row 60,000                           0.03      0.07          52        55  job_status_created_id_idx
+ordering=name, first page                           0.03      0.07          51        54  job_name_id_idx
+ordering=name, row 500,000                          0.03      0.09          52        56  job_name_id_idx
+ordering=-name, first page                          0.02      0.09          51        54  job_name_id_idx
+ordering=-name, row 500,000                         0.02      0.08          52        55  job_name_id_idx
+FAILED + ordering=name, first page                  0.07      0.55         413       419  job_name_id_idx
+FAILED + ordering=name, row 60,000                  0.09      0.58         419       426  job_name_id_idx
+search=protein (about 1 job in 15)                 59.26     60.83     999,999    11,960  SORT, Seq Scan
+search=#12345 (a few jobs)                        182.77    204.46     999,999 1,004,840  job_created_id_idx
+search=zzz (no match)                             376.95    414.08   1,000,000 1,004,839  job_created_id_idx
+For contrast (the app does not run these):
+OFFSET 500,000                                    127.14    180.17     500,051   502,476  job_created_id_idx
+COUNT(*)                                           21.41     21.86     999,999    11,832  Seq Scan
+latest-status subquery = FAILED                     0.45      2.88         927     2,399  job_created_id_idx, jobstatus_job_ts_id_idx
+latest-status subquery, no match                 3466.10   6368.70   2,000,000 5,004,839  job_created_id_idx, jobstatus_job_ts_id_idx
+current_status, no match                            0.01      0.06           0         3  job_status_created_id_idx
+```
+
+`python -m perf.http_bench` (whole requests through nginx):
+```
+request                                           n median ms    p95 ms    max ms
+default, first page                              50       1.1       5.7      18.9
+default, from row 500,000                        50       1.3       1.8       4.2
+status=FAILED, first page                        50       1.0       1.6       2.3
+status=FAILED, from row 60,000                   50       1.3       1.6       1.7
+ordering=name, first page                        50       1.0       1.4       1.6
+ordering=name, from row 500,000                  50       1.2       1.8       2.0
+ordering=-name, first page                       50       1.0       1.7       2.1
+ordering=-name, from row 500,000                 50       1.2       1.5       1.9
+FAILED + ordering=name, first page               50       1.2       2.0       2.3
+FAILED + ordering=name, from row 60,000          50       1.4       1.6       1.8
+search=protein (about 1 job in 15)               50      61.5     122.2     142.9
+search=#12345 (a few jobs)                       20     192.3     226.0     228.5
+search=zzz (no match)                            20     400.3     433.8     533.7
+create                                           50       0.9       2.3       4.4
+change status                                    50       1.7       2.5       3.1
+delete                                           50       1.0       2.1       2.2
+```
+
+Scrolling 5,000 jobs. Every job appeared once, in the order the API returned it:
+
+| | Brisk (171 s) | Very fast (32 s) |
+|---|---|---|
+| Most rows in the DOM | 29 | 29 |
+| Longest frame / frames over 50 ms | 34 ms / 0 | 67 ms / 2 |
+| Loading placeholder on screen | 0 ms | 0 ms |
+| JS heap | 3.9 → 6.6 MB | 3.9 → 6.7 MB |
+| Status change: shown / saved | 15 / 30 ms | 6 / 13 ms |
+| Requests for that change | one PATCH | one PATCH |
+
+Other measurements:
+- **Rarer status + name ordering** (`--rare-status`): 8,060 matching jobs took 0.88 ms and read 5,982 rows.
+  With 846 matches, Postgres switched to the status index and sorted them, in 6.7 ms. That's too high an
+  estimate, because the index still held the rows I had just changed.
+- **Uncached:** right after restarting Postgres, the page at row 500,000 took 0.28 ms. The operating system
+  may still have had the data in memory.
+- **Trigram index** (throwaway database only): 45 MB. Through nginx, the three searches took 1.4, 1.3 and
+  0.6 ms. Creates, updates and deletes weren't measurably slower.
+
+Afterwards no `jobdash-perf` containers, volumes, images or networks were left. Your main stack's containers
+and volume matched what I recorded at the start. `make test`: exit 0, 8 passed. `make test-backend`: exit 0,
+51 tests OK.
+
+### Errors, redos and corrections
+
+1. **A misleading column.** `explain.py` first had a "first ms" column, meant to show an uncached run.
+   Capturing the SQL had already run the query, so it was cached. The column is now the slowest run, and I
+   measured an uncached page separately.
+2. **`--rare-status` crashed the first time,** because of an unescaped `%` in raw SQL. It now uses the ORM.
+3. **I lost the first seeding time,** because the shell didn't write `time`'s output to my log file. The full
+   rerun provided it.
+4. **1 ms per request looked too fast to be true,** so I checked it before using it. `curl` and Node got
+   medians of 2.3 and 2.2 ms, all rows came back, and the writes were in the database. `current_status` also
+   matched the history for all 1,000,000 jobs.
+5. **I expected the common search to stop early and look fast.** It didn't: Postgres guessed there would be
+   few matches and scanned the whole table.
+
+### Decisions for you to review
+
+- **Search stays as it is.** A trigram index is cheap and very effective here, but it needs a migration and a
+  Postgres extension, and the UI has no search box. The README lists it as the first next step.
+- **No index for status + name.** It wasn't slow at any of the sizes I tried.
+- **The subquery alternative isn't slow for common statuses** (0.45 ms). `current_status` pays off when few
+  jobs match: 0.01 ms against 3.5 s. The README shows both.
+
+### Left unverified
+
+- **Many users at once.** Everything was measured one request at a time.
+- **Other hardware.** This Mac is fast, and disk writes in Docker Desktop may be quicker than on a server.
+- **Real data.** Seeded jobs are spread evenly over 90 days, and the rarest status is 8% of them.
+- **Scrolling past 5,000 jobs,** and scrolling with a real GPU or on a phone.
+- **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
+
+### My notes
+
+_(yours)_
