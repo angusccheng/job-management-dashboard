@@ -418,6 +418,9 @@ _(yours)_
 
 ## Phase 2: Frontend (2026-12-12, Claude Code, plan mode first)
 
+This section covers two rounds. The first built the page. The second is the redesign you asked for
+after seeing it: "Round 2" below. Where round 2 replaced something, the older text says so.
+
 **Goal:** replace the Phase 0 health page with the real dashboard: list, create, change status and
 delete, with error handling, virtualization and infinite scroll. Filter and sort UI is Phase 5.
 
@@ -451,7 +454,8 @@ delete, with error handling, virtualization and infinite scroll. Filter and sort
 - **Optimistic status change:** the new status shows at once. On failure only that row is rolled
   back, and the message appears on the row.
 - **Status pill:** a native `<select>` lies over the `StatusBadge`, so the pill is the control.
-- **Delete:** "Delete", then "Confirm?" and "Cancel". Cancel takes the spot where Delete was, so a
+  _(Replaced in round 2.)_
+- **Delete:** "Delete", then "Confirm?" and "Cancel". _(Restyled in round 2, same rules.)_ Cancel takes the spot where Delete was, so a
   double-click can't delete a job.
 - **Accessibility:** labelled controls, managed focus, one live region, a spinner that stops under
   `prefers-reduced-motion`, and colour contrast that I calculated (WCAG AA).
@@ -522,9 +526,8 @@ Afterwards I deleted all 503 rows (the database was empty before I started) and 
 
 ### Known limits
 
-- **Keyboard on a closed select:** in Linux Chromium, typing a letter changed the value at once, so
-  it saves a status and adds a history row. Arrow keys should behave the same there and on Windows
-  (not tested). Opening the list first avoids this.
+- ~~**Keyboard on a closed select:** in Linux Chromium, typing a letter saved a status and added a
+  history row.~~ Fixed in round 2 by replacing the select.
 - **A row's error can overlap the next row for one frame** while the virtualizer re-measures it
   (measured frame by frame).
 - **Keyboard focus should be lost if the focused row is scrolled far out of view,** because
@@ -536,6 +539,95 @@ Afterwards I deleted all 503 rows (the database was empty before I started) and 
 - **Only 500 rows.** Smoothness at 1,000,000 is Phase 4.
 - **No committed tests for these behaviours yet.** Phase 3 adds E2E tests, Phase 5 component tests.
 - **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
+
+### Round 2: your design decisions
+
+1. **Status menu instead of the native `<select>`,** built on `@radix-ui/react-dropdown-menu`.
+   - This is your fix for the stray-keypress problem. I had suggested a short delay before saving.
+     Your fix is better: a delay would only hide the problem and make tests wait.
+   - **No delay code was removed, because none was ever written.** A status is saved only when a
+     menu item is chosen.
+   - **React support, checked first:** version 2.2.4 lists `react ^16.8 || ^17 || ^18 || ^19` as a
+     peer dependency, and we run 19.3.1. So there was no need to build the menu by hand.
+2. **Geist font, self-hosted** with `@fontsource-variable/geist`. No font CDN, so it works offline
+   and looks the same in the test container as on a Mac. I did **not** use Geist Mono: it's a
+   separate package, and Geist's own equal-width digits already line the times up.
+3. **Icon buttons** with tooltips: Plus to create, Trash to delete. A chip icon sits by the title.
+4. **Inline delete confirm:** the row turns soft red with "Delete this job?", a check and an X. The X
+   sits where the trash was, so a double-click still can't delete.
+5. **Quick feedback (130 ms):** hover tints and a slight shrink on press. All motion is off under
+   `prefers-reduced-motion`, now through one global rule.
+6. **Larger on desktop:** base text 14 → 15px, small text 13 → 14px, title 16 → 18px, buttons and
+   input 36 → 40px, rows 56 → 64px. Phone text sizes are unchanged.
+
+**For the Phase 3 tests: how to wait for a save.** The pill shows the new status before the server
+has answered, so its text alone doesn't prove a save. The status button has `aria-busy="true"` until
+the answer arrives. Wait for the new text, then for `aria-busy="false"`, then check the text again,
+because a failed save rolls it back:
+```ts
+const status = page.getByRole("button", { name: `Status for ${name}`, exact: true });
+await status.click();
+await page.getByRole("menuitemradio", { name: "Running", exact: true }).click();
+await expect(status).toHaveText("Running");
+await expect(status).toHaveAttribute("aria-busy", "false");
+await expect(status).toHaveText("Running");
+```
+When driving the menu by keyboard, check which item has focus between key presses. Radix moves focus
+on a timer, so presses 2–3 ms apart can be lost. At 20 ms apart none were.
+
+### Round 2: what I got wrong, and how it was caught
+
+1. **Scrolling on a phone opened menus.** Radix opens on touch start, so dragging the list from a
+   pill opened its menu. I suspected it and a simulated touch drag confirmed it. The menu now opens
+   on tap.
+2. **My first fix for that was broken:** tapping an open pill closed the menu and opened it again.
+   The new touch test caught it.
+3. **My fade-out kept two menus in the page for 100 ms.** Opening a second menu straight after the
+   first made "Running" match twice, which would have made Phase 3 flaky. I removed the fade-out.
+4. **Mouse users saw the keyboard focus ring** on menu items and on the pill after a choice. I only
+   saw it in the screenshots, and my first CSS fix made it worse. The browser can't tell that a
+   script moved focus because of a mouse, so `utils/pointerInput.ts` now records the last input type.
+5. **The row lost its tint while its menu was open,** so it wasn't clear which job the menu was for.
+   Also from a screenshot.
+6. **Three failures came from my scripts, not the app:** they expected an empty database (it had
+   your four jobs), expected focus to start on the current status (the pattern says the first item),
+   and pressed Space during type-ahead (Radix treats it as search text).
+
+### Round 2: verification (real output)
+
+```
+dist/assets/geist-latin-wght-normal-BgDaEnEv.woff2   29.40 kB
+dist/assets/index-CygGt2qu.css                       12.72 kB │ gzip:   3.48 kB
+dist/assets/index-DlTRVBOP.js                       404.76 kB │ gzip: 128.14 kB
+> eslint . --max-warnings 0          (no output after this line: clean)
+
+make test run 1: exit 0     1 passed
+make test run 2: exit 0     1 passed
+```
+Throwaway browser checks with 500 seeded jobs (not committed): **41 passed**. They repeat the round 1
+checks and add:
+- **Menu by keyboard:** opens with Enter, Space or the down arrow. Arrows, End, type-ahead, Enter and
+  Escape all work. A stray letter on the closed pill does nothing.
+- **Scrolling away:** the menu closes when its row leaves the window, and when a jump removes the row
+  from the page. The page doesn't scroll back, and nothing is left behind.
+- **Save signal:** with a 400 ms delay, all five statuses showed `aria-busy="true"` while saving, and
+  each one was still there after a reload.
+- **Delete:** double-clicking, or holding Enter down, doesn't delete.
+- **Others:** touch, reduced motion, focus ring, font loaded from our own server, contrast (WCAG AA).
+
+I deleted only the rows I had made. Your four jobs (`ap`, `da`, `dsa`, `da`) are unchanged. Your app
+was already running, so I left it up with the new build.
+
+### Round 2: for you to review
+
+- **Choosing the current status does nothing:** no request and no history row. The API would record
+  one. Easy to change if you want re-confirming a status to count.
+- **The JavaScript grew by about 30 kB gzipped** (97.6 → 128.1 kB), nearly all from Radix. That's the
+  price of a tested, accessible menu.
+- **Tooltips are plain CSS,** because only the dropdown package was approved. They don't appear on
+  touch screens.
+- **CLAUDE.md §4 and §9 and `docs/prompts.md` still mention `StatusSelect`,** and §9 still says
+  "Confirm?". I only changed §3, as you asked.
 
 ### My notes
 
