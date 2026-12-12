@@ -6,12 +6,14 @@ import App from "./App.tsx";
 import "@fontsource-variable/geist";
 import "./styles/tokens.css";
 import "./styles/global.css";
+import { trackPointerInput } from "./utils/pointerInput.ts";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("Root element #root not found in index.html");
 }
 
+trackPointerInput();
 const queryClient = createQueryClient();
 
 createRoot(rootElement).render(
