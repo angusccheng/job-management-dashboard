@@ -47,6 +47,8 @@ The evaluator clones the repo on a clean Linux/macOS machine and runs **`make te
 | Backend    | Python, Django, DRF, django-filter, psycopg 3, gunicorn | `python:3.13-slim`, Django ~6.1, DRF ~3.18 |
 | Frontend   | Vite + React + TypeScript                | build: `node:22-alpine`, serve: `nginx:stable-alpine`. TypeScript `~5.9` (typescript-eslint doesn't support 7 yet) |
 | Icons      | `lucide-react` (named imports only)      | latest stable              |
+| Status menu | `@radix-ui/react-dropdown-menu` (the only Radix package) | latest stable |
+| Font       | Geist, self-hosted with `@fontsource-variable/geist` (no font CDN) | latest stable |
 | Data layer | TanStack Query, TanStack Virtual         | latest stable              |
 | Routing    | React Router (only if doing the job-details stretch goal) | latest stable |
 | E2E        | Playwright (`@playwright/test`, exact version pin, Chromium only) | 1.66.x on `node:22-bookworm` |
@@ -54,7 +56,8 @@ The evaluator clones the repo on a clean Linux/macOS machine and runs **`make te
 **Approved dependencies:** only the ones above plus dev tooling (ESLint with `@eslint/js`,
 `typescript-eslint` and `eslint-plugin-react-hooks`; Prettier, Vitest, React Testing Library,
 `@testing-library/user-event`, `jsdom`). **Ask before adding anything else.**
-No UI component libraries; styling is CSS Modules with CSS custom properties.
+No UI component libraries apart from the unstyled Radix menu above; styling is CSS Modules with
+CSS custom properties.
 
 ## 4. Repository layout
 
