@@ -575,6 +575,9 @@ await expect(status).toHaveText("Running");
 When driving the menu by keyboard, check which item has focus between key presses. Radix moves focus
 on a timer, so presses 2–3 ms apart can be lost. At 20 ms apart none were.
 
+Look for "Cancel" inside the job's row, not on the whole page. Two rows can be in the confirm state at
+once, and then the page has two "Cancel" buttons.
+
 ### Round 2: what I got wrong, and how it was caught
 
 1. **Scrolling on a phone opened menus.** Radix opens on touch start, so dragging the list from a
@@ -615,14 +618,15 @@ checks and add:
 - **Delete:** double-clicking, or holding Enter down, doesn't delete.
 - **Others:** touch, reduced motion, focus ring, font loaded from our own server, contrast (WCAG AA).
 
-I deleted only the rows I had made. Your four jobs (`ap`, `da`, `dsa`, `da`) are unchanged. Your app
-was already running, so I left it up with the new build.
+For cleanup I deleted every job with an id above 1541, the last of your four (`ap`, `da`, `dsa`,
+`da`). The backend log shows your browser's last write was before I started, so those rows were all
+mine, and your four are unchanged. Your app was already running, so I left it up with the new build.
 
 ### Round 2: for you to review
 
 - **Choosing the current status does nothing:** no request and no history row. The API would record
   one. Easy to change if you want re-confirming a status to count.
-- **The JavaScript grew by about 30 kB gzipped** (97.6 → 128.1 kB), nearly all from Radix. That's the
+- **The JavaScript grew by about 30 kB gzipped** (97.6 → 128.1 kB), mostly from Radix. That's the
   price of a tested, accessible menu.
 - **Tooltips are plain CSS,** because only the dropdown package was approved. They don't appear on
   touch screens.
