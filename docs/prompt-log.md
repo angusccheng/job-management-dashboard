@@ -94,3 +94,36 @@ Answers:
 <summary>Background command "Run make test with emulated linux/amd64 images" completed (exit code 0)</summary>
 </task-notification>
 ````
+
+## 2026-12-11 11:59:13  ·  session `ca566b42`
+
+````text
+
+
+<pasted_content id="e766">
+Phase 1: backend. Follow CLAUDE.md §6–§8 exactly. Start in plan mode: show me the models,
+migrations, service functions, serializer/view design and the list of tests before writing code.
+
+Implement: Job and JobStatus models with the specified indexes, services.create_job and
+services.set_job_status (atomic, select_for_update), the /api/jobs/ endpoints per the contract
+(cursor pagination, status filter, ordering with id tie-breaker, page_size cap), and the
+seed_jobs management command. Write APITestCase tests for every bullet in §8, including
+assertNumQueries on the list endpoint and a test that current_status always equals the latest
+JobStatus. Run `make test-backend` and `make test` and paste the results. Commit. Update
+docs/ai-log.md with a Phase 1 section.
+</pasted_content id="e766">
+
+````
+
+## 2026-12-11 12:23:04  ·  session `ca566b42`
+
+````text
+Approved. One fix: the Job bullet still says db_index on created_at and current_status.
+Follow the "Redundant indexes removed" paragraph instead (no db_index on either). Proceed.
+````
+
+## 2026-12-11 12:45:45  ·  session `ca566b42`
+
+````text
+Yes, update CLAUDE.md
+````
