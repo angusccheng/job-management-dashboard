@@ -50,8 +50,70 @@ TODO: what the E2E suite covers, backend unit tests, how to run each.
 
 ## Performance considerations
 
-TODO (required by the brief): pagination strategy, indexes, denormalized current status,
-virtualized infinite list, measured results with 1M seeded jobs, and what I'd do next.
+The list is designed to stay fast with millions of jobs. I measured it with 1,000,000 jobs and 2.5
+million status entries. The scripts and instructions are in [`perf/`](perf/README.md).
+
+### What was implemented, and why
+
+- **Keyset pagination.** Each page continues from the last row of the previous one, so page 10,000 costs
+  the same as page 1. With `OFFSET`, Postgres reads and throws away every row before the page.
+- **Composite indexes that match the queries.** There is one each for newest first, status + newest
+  first, and name. Each includes `id` to break ties, and Postgres can read it in both directions.
+- **Denormalized `current_status`.** `JobStatus` holds the full history, and `Job` keeps a copy of the
+  latest status so it can be indexed. Both are written in one transaction.
+- **No `COUNT(*)`.** The API fetches one extra row to see whether there is another page. A count would add
+  about 20 ms to every request, and more as the table grows.
+- **Virtualized infinite scroll.** Only the rows near the window are in the DOM, and the next page loads
+  before the user reaches the end.
+- **Cache edits instead of refetching.** After a change, the frontend updates that one job in memory.
+  Refetching would reload every page scrolled so far.
+
+### Measured with 1,000,000 jobs
+
+In Docker on my Mac (Apple M6, 12 CPUs and 8 GB for Docker, default Postgres settings). Times are for whole
+requests through nginx, one at a time, with the data already cached.
+
+| Request | Median | p95 | Rows read |
+|---|---|---|---|
+| Newest first: first page | 1.1 ms | 5.7 ms | 51 |
+| Newest first: from row 500,000 | 1.3 ms | 1.8 ms | 52 |
+| Status filter: first page / from row 60,000 | 1.0 / 1.3 ms | 1.6 / 1.6 ms | 51 / 52 |
+| Sort by name: first page / from row 500,000 | 1.0 / 1.2 ms | 1.4 / 1.8 ms | 51 / 52 |
+| Status filter + sort by name: first page | 1.2 ms | 2.0 ms | 413 |
+| Search: common word / no match | 62 / 400 ms | 122 / 434 ms | 1,000,000 |
+| Create / change status / delete | 0.9 / 1.7 / 1.0 ms | 2.3 / 2.5 / 2.1 ms | – |
+
+The alternatives, as database time only:
+
+| | Used here | Alternative |
+|---|---|---|
+| Page at row 500,000 | 0.02 ms (keyset) | 127 ms (`OFFSET`) |
+| Filter by a common status | 0.02 ms (`current_status`) | 0.45 ms (look up each job's latest status) |
+| Filter by a status no job has | 0.01 ms (`current_status`) | 3,466 ms (look up each job's latest status) |
+
+**Scrolling** through 5,000 jobs in Chromium: at most 29 rows in the DOM, no visible loading, and a longest
+frame of 67 ms. Memory grew from 3.9 to 6.7 MB. Changing a status with all 5,000 loaded sent one request.
+
+### Trade-offs and limits
+
+- **Search scans the whole table,** because a normal index can't find text in the middle of a name. It's the
+  only slow query.
+- **Status filter + sort by name has no index of its own.** Postgres reads jobs in name order and skips the
+  other statuses. That's fine when a status is common. With a status on 0.8% of jobs, it read about 6,000
+  rows, which still took only 0.9 ms. I didn't think that justified a fourth index.
+- **`current_status` is a copy, so it could drift.** All API writes go through one service that locks the job
+  and updates both, but nothing in the database enforces that. A manual SQL update could break it.
+- **Indexes cost space and write time.** The three list indexes take 167 MB, for a 92 MB table.
+- **Not measured:** many users at once, data that isn't cached, and slower disks or networks.
+
+### What I'd do next at larger scale
+
+1. **Add a trigram index for search.** Tested here: a search with no match drops from 400 ms to 0.6 ms, for
+   45 MB of disk. It needs at least three letters to help.
+2. **Load-test with concurrent users,** then size the gunicorn workers and add connection pooling.
+3. **Check `current_status` against the history regularly,** or enforce it with a database trigger.
+4. **Archive or partition old `JobStatus` rows.** It's the larger table and only ever grows.
+5. **Limit how many pages the browser keeps.** Every page scrolled so far stays in memory.
 
 ## Trade-offs and what I'd do next
 
