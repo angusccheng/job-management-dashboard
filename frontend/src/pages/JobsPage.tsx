@@ -1,3 +1,4 @@
+import { Cpu } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { CreateJobForm } from "../components/CreateJobForm.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
@@ -40,7 +41,10 @@ export function JobsPage() {
     <>
       <header className={styles.header}>
         <div className={styles.container}>
-          <h1 className={styles.title}>Job Management Dashboard</h1>
+          <h1 className={styles.title}>
+            <Cpu className={styles.titleIcon} size={20} aria-hidden="true" />
+            Job Management Dashboard
+          </h1>
         </div>
       </header>
       <main className={styles.main}>

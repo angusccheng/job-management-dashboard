@@ -29,9 +29,3 @@
     transform: rotate(360deg);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .icon[data-status="RUNNING"] {
-    animation: none;
-  }
-}

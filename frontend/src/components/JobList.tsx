@@ -8,7 +8,7 @@ import { JobListSkeleton } from "./JobListSkeleton.tsx";
 import { JobRow } from "./JobRow.tsx";
 
 /** First guess only: every rendered row is measured. */
-const ESTIMATED_ROW_HEIGHT = 57;
+const ESTIMATED_ROW_HEIGHT = 64;
 /** Start loading the next page when this few loaded rows are left below the rendered ones. */
 const LOAD_MORE_THRESHOLD = 10;
 

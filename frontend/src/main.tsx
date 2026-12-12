@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createQueryClient } from "./api/queryClient.ts";
 import App from "./App.tsx";
+import "@fontsource-variable/geist";
 import "./styles/tokens.css";
 import "./styles/global.css";
 
