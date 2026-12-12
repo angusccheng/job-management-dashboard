@@ -248,3 +248,82 @@ the Phase 2 section of docs/ai-log.md.
 ````text
 Yes, update them
 ````
+
+## 2026-12-12 13:40:10  ·  session `d3bdc33e`
+
+````text
+
+
+<pasted_content id="cfca">
+Phase 3: E2E tests. Replace the smoke test with real Playwright tests covering all five flows
+in CLAUDE.md §10. Start in plan mode: list the tests, locators and how each waits.
+
+Use the accessible names from Phase 2 ("Job name", "Create job", "Status for {name}" opening
+a menu of menuitemradio items, "Delete {name}", "Confirm delete {name}", "Cancel" scoped to
+the job's row) and the aria-busy wait pattern recorded in the Phase 2 ai-log.
+
+Flows:
+1. Create a job → it appears at the top with status Pending.
+2. Change its status via the menu → the new status shows, and still shows after
+   page.reload() (proves it persisted).
+3. Delete via trash → confirm → it disappears and stays gone after reload. Also: Cancel
+   keeps the job.
+4. Empty and whitespace-only names show a validation error and send NO request (prove it,
+   e.g. by counting POSTs to /api/jobs/).
+5. API failures: the list load returns 500 → error banner, then Retry recovers; a status
+   PATCH returns 500 → the row rolls back and shows its error.
+
+Rules: independent tests with unique names, role-based locators, web-first assertions, no
+waitForTimeout, no reliance on other tests' data. Put shared helpers in one file.
+
+Verify: run the suite 5 times in a row inside the e2e container (e.g. --repeat-each=5) with
+zero failures, then `make test` twice. Then temporarily break the app (e.g. initial status
+RUNNING), confirm `make test` FAILS with a non-zero exit, and revert. Commit and add a
+Phase 3 section to docs/ai-log.md.
+</pasted_content id="cfca">
+
+````
+
+## 2026-12-12 15:00:10  ·  session `d3bdc33e`
+
+````text
+Yes, add it
+````
+
+## 2026-12-12 15:00:48  ·  session `d3bdc33e`
+
+````text
+
+
+<pasted_content id="cfca">
+Don't change any code, just explain:
+1. Why does expectStatusSaved check the text, then aria-busy, then the text again? What bug
+   would slip through if we only checked the text once?
+2. Why do most tests create jobs through the API instead of the form?
+3. In the rollback test, why hold the server's response until "Running" is visible? What
+   could go wrong without that?
+</pasted_content id="cfca">
+
+Which of the gaps listed in the Phase 3 log matter most for a reviewer, and which are
+already covered by the backend tests?
+
+Briefly explain the tests
+````
+
+## 2026-12-12 15:01:51  ·  session `d3bdc33e`
+
+````text
+<task-notification>
+<task-id>bo88draar</task-id>
+<tool-use-id>toolu_015gqoR9HwchiCwtjA62ntN6</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/d3bdc33e-4784-4649-86f7-cd27ead1ad54/tasks/bo88draar.output</output-file>
+<status>completed</status>
+<summary>Background command "Run make test twice, then prove the typecheck passes and fails correctly" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-12 15:26:48  ·  session `d3bdc33e`
+
+````text
+Yes, commit it
+````
