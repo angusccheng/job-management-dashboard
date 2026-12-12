@@ -1,0 +1,73 @@
+.row {
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr) 7rem 6rem 10.5rem;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color var(--transition);
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--color-bg-hover);
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actions {
+  justify-self: end;
+}
+
+.error {
+  grid-column: 2 / -1;
+  padding-bottom: var(--space-1);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+/* Two lines: icon and name, then status, time and actions. */
+@media (max-width: 40rem) {
+  .row {
+    grid-template-columns: 1.125rem auto minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .name {
+    grid-column: 2 / -1;
+  }
+
+  .status {
+    grid-column: 2;
+  }
+
+  .time {
+    text-align: left;
+  }
+
+  /* "Confirm?" and "Cancel" need the room the time takes up. */
+  .row:has([data-confirming]) .time {
+    visibility: hidden;
+  }
+}
+
+/* On the narrowest phones the confirm step gets a line of its own. */
+@media (max-width: 22rem) {
+  .row:has([data-confirming]) .actions {
+    grid-column: 2 / -1;
+  }
+}

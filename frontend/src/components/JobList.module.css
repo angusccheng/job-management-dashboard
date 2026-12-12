@@ -1,0 +1,16 @@
+/* The list has the height of all its rows; only the visible ones exist, placed by transform. */
+.list {
+  position: relative;
+  list-style: none;
+}
+
+.item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.footer {
+  padding-block: var(--space-2);
+}
