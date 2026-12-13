@@ -47,9 +47,20 @@ export function jobRow(page: Page, name: string): Locator {
     .filter({ has: page.getByText(name, { exact: true }) });
 }
 
-/** A button in the job's row. Exact, or "Delete X" would also match "Confirm delete X". */
+/** A button in the job's row. */
 export function rowButton(page: Page, jobName: string, buttonName: string): Locator {
   return jobRow(page, jobName).getByRole("button", { name: buttonName, exact: true });
+}
+
+/** The dialog that asks before deleting the job. */
+export function deleteDialog(page: Page, jobName: string): Locator {
+  return page.getByRole("alertdialog", { name: `Delete ${jobName}?`, exact: true });
+}
+
+/** Asks to delete the job with its trash button, in its row or on its page, and confirms. */
+export async function deleteJob(page: Page, jobName: string): Promise<void> {
+  await page.getByRole("button", { name: `Delete ${jobName}`, exact: true }).click();
+  await deleteDialog(page, jobName).getByRole("button", { name: "Delete", exact: true }).click();
 }
 
 /** The job's status pill, in the list or on the job's own page. */

@@ -1,17 +1,15 @@
-import { ArrowLeft, SearchX, Trash2 } from "lucide-react";
+import { ArrowLeft, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client.ts";
 import { ButtonLink } from "../components/Button.tsx";
-import { DeleteConfirm } from "../components/DeleteConfirm.tsx";
+import { DeleteJobButton } from "../components/DeleteJobButton.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
-import { IconButton } from "../components/IconButton.tsx";
 import { JobListSkeleton } from "../components/JobListSkeleton.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { StatusHistory } from "../components/StatusHistory.tsx";
 import { StatusMenu } from "../components/StatusMenu.tsx";
 import { DateTime, RelativeTime } from "../components/Time.tsx";
-import { useConfirmStep } from "../hooks/useConfirmStep.ts";
 import { useDeleteJob } from "../hooks/useDeleteJob.ts";
 import { useJob } from "../hooks/useJob.ts";
 import { useNow } from "../hooks/useNow.ts";
@@ -27,7 +25,7 @@ export function JobDetailPage() {
   const { id = "" } = useParams();
   // Anything else can't be a job, so there is no need to ask the server.
   if (!/^\d+$/.test(id)) return <JobNotFound />;
-  // The key gives each job its own confirm step and mutations.
+  // The key gives each job its own dialog and mutations.
   return <JobLoader key={id} id={Number(id)} />;
 }
 
@@ -62,10 +60,7 @@ function JobDetail({ job }: { job: Job }) {
   const updateStatus = useUpdateJobStatus(job);
   const deleteJob = useDeleteJob(job);
   const { isPending, isDeleting, errorMessage } = useRowMutation(job.id);
-  const { isConfirming, setIsConfirming, deleteRef } = useConfirmStep();
-
   function handleDelete() {
-    setIsConfirming(false);
     deleteJob.mutate(undefined, {
       // Only called if this page is still open. Replaces it, so that Back doesn't return to a
       // job that no longer exists.
@@ -78,29 +73,15 @@ function JobDetail({ job }: { job: Job }) {
 
   return (
     <>
-      <div className={styles.heading} data-confirming={isConfirming || undefined}>
+      <div className={styles.heading}>
         <h1 className={styles.name}>{job.name}</h1>
         <div className={styles.actions}>
-          {isConfirming ? (
-            <DeleteConfirm
-              jobName={job.name}
-              onCancel={() => setIsConfirming(false)}
-              onConfirm={handleDelete}
-            />
-          ) : (
-            <IconButton
-              ref={deleteRef}
-              icon={Trash2}
-              label={`Delete ${job.name}`}
-              tooltip="Delete"
-              variant="delete"
-              isLoading={isDeleting}
-              aria-disabled={isPending}
-              onClick={() => {
-                if (!isPending) setIsConfirming(true);
-              }}
-            />
-          )}
+          <DeleteJobButton
+            jobName={job.name}
+            isBlocked={isPending}
+            isDeleting={isDeleting}
+            onConfirm={handleDelete}
+          />
         </div>
       </div>
       {errorMessage && (

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   chooseStatus,
   createJobViaApi,
+  deleteJob,
   expectStatusSaved,
   filterChip,
   jobRow,
@@ -44,8 +45,7 @@ test("deleting a job from its own page returns to the list", async ({ page, requ
   const { id, name } = await createJobViaApi(request);
   await page.goto(`/jobs/${id}`);
 
-  await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
-  await page.getByRole("button", { name: `Confirm delete ${name}`, exact: true }).click();
+  await deleteJob(page, name);
 
   await expect(page).toHaveURL("/");
   await expect(toast(page, `Job deleted · ${name}`)).toBeVisible();

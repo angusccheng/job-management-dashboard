@@ -46,15 +46,6 @@
   color: var(--color-danger);
 }
 
-.button[data-variant="danger"] {
-  background: var(--color-danger);
-  color: var(--color-on-accent);
-}
-
-.button[data-variant="danger"]:hover {
-  background: var(--color-danger-hover);
-}
-
 .button:disabled,
 .button[aria-disabled="true"] {
   cursor: progress;

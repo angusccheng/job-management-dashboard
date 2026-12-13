@@ -25,6 +25,17 @@
   transform: scale(var(--press-scale));
 }
 
+.button[data-variant="danger"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-accent);
+}
+
+.button[data-variant="danger"]:hover {
+  border-color: var(--color-danger-hover);
+  background: var(--color-danger-hover);
+}
+
 @media (pointer: coarse) {
   .button {
     min-height: var(--control-height);

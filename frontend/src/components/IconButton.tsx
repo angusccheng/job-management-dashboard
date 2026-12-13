@@ -8,7 +8,7 @@ interface IconButtonProps extends Omit<ComponentProps<"button">, "children" | "a
   label: string;
   /** Short visible hint on hover and keyboard focus. */
   tooltip?: string;
-  variant?: "plain" | "primary" | "delete" | "danger";
+  variant?: "plain" | "primary" | "delete";
   /** Replaces the icon with a spinner. Does not disable the button. */
   isLoading?: boolean;
 }

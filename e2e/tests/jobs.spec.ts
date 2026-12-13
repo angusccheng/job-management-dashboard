@@ -2,6 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   chooseStatus,
   createJobViaApi,
+  deleteDialog,
+  deleteJob,
   expectStatusSaved,
   jobNameInput,
   jobRow,
@@ -172,12 +174,13 @@ test.describe("deleting a job", () => {
     const { name } = await createJobViaApi(request);
     await page.goto("/");
 
-    await rowButton(page, name, `Delete ${name}`).click();
-    await rowButton(page, name, `Confirm delete ${name}`).click();
+    await deleteJob(page, name);
 
-    // Not optimistic: the row only goes away once the server has answered.
+    // Not optimistic: the row only goes away once the server has answered. Focus was on its
+    // trash button, so it moves to the list's heading instead of the top of the page.
     await expect(jobRow(page, name)).toHaveCount(0);
     await expect(jobRow(page, otherJob.name)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeFocused();
 
     await page.reload();
 
@@ -191,12 +194,23 @@ test.describe("deleting a job", () => {
     const deleteRequests = recordRequests(page, "DELETE", `${JOBS_PATH}${id}/`);
     await page.goto("/");
 
-    await rowButton(page, name, `Delete ${name}`).click();
-    await expect(rowButton(page, name, `Confirm delete ${name}`)).toBeVisible();
-    await rowButton(page, name, "Cancel").click();
+    const trash = rowButton(page, name, `Delete ${name}`);
+    const dialog = deleteDialog(page, name);
+    const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
 
-    await expect(rowButton(page, name, `Confirm delete ${name}`)).toHaveCount(0);
-    await expect(rowButton(page, name, `Delete ${name}`)).toBeVisible();
+    // Focus starts on Cancel, so Enter pressed twice doesn't delete. Both ways out of the dialog
+    // return focus to the trash button and leave nothing behind that blocks the page.
+    for (const close of ["click Cancel", "press Escape"]) {
+      await trash.click();
+      await expect(dialog).toContainText("This also deletes its status history.");
+      await expect(cancel).toBeFocused();
+      await (close === "click Cancel" ? cancel.click() : page.keyboard.press("Escape"));
+
+      await expect(dialog).toHaveCount(0);
+      await expect(trash).toBeFocused();
+      await expect(page.locator("body")).not.toHaveAttribute("data-scroll-locked");
+      await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
+    }
 
     await page.reload();
     await expect(jobRow(page, name)).toBeVisible();

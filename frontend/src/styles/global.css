@@ -43,6 +43,13 @@ a {
   outline-offset: 2px;
 }
 
+/* While a dialog is open, the page can't scroll. The library that stops it adds a margin for the
+   scrollbar it hides, but html keeps that space anyway (scrollbar-gutter), so the page would
+   shift sideways. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
+
 /* Available to screen readers only. */
 .visually-hidden {
   position: absolute;

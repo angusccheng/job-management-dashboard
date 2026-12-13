@@ -2,9 +2,13 @@ import type { ComponentProps } from "react";
 import { Link, type LinkProps } from "react-router";
 import styles from "./Button.module.css";
 
-/** A plain text button. See IconButton for icon-only ones. */
-export function Button(props: ComponentProps<"button">) {
-  return <button type="button" className={styles.button} {...props} />;
+interface ButtonProps extends ComponentProps<"button"> {
+  variant?: "plain" | "danger";
+}
+
+/** A text button. See IconButton for icon-only ones. */
+export function Button({ variant = "plain", ...props }: ButtonProps) {
+  return <button type="button" className={styles.button} data-variant={variant} {...props} />;
 }
 
 /** A link that looks like a Button. */

@@ -16,10 +16,6 @@
   background: var(--color-bg-hover);
 }
 
-.row[data-confirming] {
-  background: var(--color-danger-bg);
-}
-
 /* Only as wide as the text, so that a click next to it doesn't open the job. */
 .name {
   justify-self: start;
@@ -43,11 +39,6 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
-}
-
-/* Replaces the status, time and delete button. */
-.confirm {
-  grid-column: 3 / -1;
 }
 
 .error {
@@ -75,9 +66,5 @@
 
   .time {
     text-align: left;
-  }
-
-  .confirm {
-    grid-column: 2 / -1;
   }
 }

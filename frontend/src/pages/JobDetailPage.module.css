@@ -21,20 +21,11 @@
   color: var(--color-text);
 }
 
-/* The padding gives the red confirm state some room, and the margin takes it back. */
 .heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
-  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-lg);
-  transition: background-color var(--transition);
-}
-
-.heading[data-confirming] {
-  background: var(--color-danger-bg);
 }
 
 /* Lines the first line of the name up with the button. */
@@ -90,11 +81,6 @@
 @media (max-width: 40rem) {
   .page {
     gap: var(--space-4);
-  }
-
-  .heading[data-confirming] {
-    flex-direction: column;
-    align-items: stretch;
   }
 
   .facts {

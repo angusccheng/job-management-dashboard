@@ -4,7 +4,7 @@
   --color-bg: #ffffff;
   --color-bg-hover: #f7f8f9;
   --color-skeleton: #eceff2;
-  /* Translucent, so it works on white, on a hovered row and on the red confirm row. */
+  /* Translucent, so it works on white and on a hovered row. */
   --color-control-hover: rgb(15 23 42 / 8%);
   --color-text: #1a1c1f;
   --color-text-muted: #5c6470;
