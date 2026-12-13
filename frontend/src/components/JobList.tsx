@@ -1,4 +1,4 @@
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useWindowVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useState } from "react";
 import { useNow } from "../hooks/useNow.ts";
 import type { Job } from "../types/job.ts";
@@ -12,7 +12,15 @@ const ESTIMATED_ROW_HEIGHT = 64;
 /** Start loading the next page when this few loaded rows are left below the rendered ones. */
 const LOAD_MORE_THRESHOLD = 10;
 
+/**
+ * The row heights each view had when it was last left. The estimate is too low on phones, so
+ * without these the saved scroll position would lead to different jobs when going back to a view.
+ */
+const savedRowHeights = new Map<string, VirtualItem[]>();
+
 interface JobListProps {
+  /** Identifies the filter and ordering. Use it as the key too: another view is another list. */
+  view: string;
   jobs: Job[];
   hasNextPage: boolean;
   isFetching: boolean;
@@ -23,7 +31,7 @@ interface JobListProps {
 
 /** Virtualized, infinitely scrolling list. Only the rows near the viewport are in the DOM. */
 export function JobList(props: JobListProps) {
-  const { jobs, hasNextPage, isFetching, loadMoreError, onLoadMore } = props;
+  const { view, jobs, hasNextPage, isFetching, loadMoreError, onLoadMore } = props;
   const now = useNow();
 
   // Distance from the top of the page to the list. It may go slightly stale when an error
@@ -33,13 +41,20 @@ export function JobList(props: JobListProps) {
     if (list) setScrollMargin(list.getBoundingClientRect().top + window.scrollY);
   }, []);
 
+  const [initialRowHeights] = useState(() => savedRowHeights.get(view) ?? []);
   const virtualizer = useWindowVirtualizer({
     count: jobs.length,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     getItemKey: useCallback((index: number) => jobs[index]?.id ?? index, [jobs]),
     overscan: 8,
     scrollMargin,
+    initialMeasurementsCache: initialRowHeights,
   });
+  useEffect(
+    () => () => void savedRowHeights.set(view, virtualizer.takeSnapshot()),
+    [view, virtualizer],
+  );
+
   const virtualRows = virtualizer.getVirtualItems();
   const lastRenderedIndex = virtualRows.at(-1)?.index ?? -1;
 

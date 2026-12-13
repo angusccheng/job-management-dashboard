@@ -17,6 +17,7 @@ export function JobsPage() {
   usePageTitle("Jobs");
   const [query] = useSearchParams();
   const params = parseListParams(query);
+  const view = listSearch(params);
   const {
     data: jobs,
     error,
@@ -54,8 +55,8 @@ export function JobsPage() {
         {isEmpty && <EmptyState {...params} />}
         {jobs && !isEmpty && (
           <JobList
-            // A different view is a different list: don't carry over scroll or confirm state.
-            key={listSearch(params)}
+            key={view}
+            view={view}
             jobs={jobs}
             hasNextPage={hasNextPage}
             isFetching={isFetching}
