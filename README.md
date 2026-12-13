@@ -65,8 +65,11 @@ million status entries. The scripts and instructions are in [`perf/`](perf/READM
   about 20 ms to every request, and more as the table grows.
 - **Virtualized infinite scroll.** Only the rows near the window are in the DOM, and the next page loads
   before the user reaches the end.
-- **Cache edits instead of refetching.** After a change, the frontend updates that one job in memory.
-  Refetching would reload every page scrolled so far.
+- **Cache edits instead of refetching.** In the default view, the frontend updates the changed job in
+  memory. Refetching would reload every page scrolled so far. Filtered and sorted views do refetch after a
+  change, because the job may no longer belong there or may have moved (see the limits below).
+- **Going back doesn't reload the list.** Lists count as fresh for 30 seconds, so returning from a job's page
+  shows the same rows at the same scroll position, without a request.
 
 ### Measured with 1,000,000 jobs
 
@@ -75,32 +78,39 @@ requests through nginx, sent one at a time from inside the Docker network, with 
 
 | Request | Median | p95 | Rows read |
 |---|---|---|---|
-| Newest first: first page | 1.1 ms | 5.7 ms | 51 |
-| Newest first: from row 500,000 | 1.3 ms | 1.8 ms | 52 |
-| Status filter: first page / from row 60,000 | 1.0 / 1.3 ms | 1.6 / 1.6 ms | 51 / 52 |
-| Sort by name: first page / from row 500,000 | 1.0 / 1.2 ms | 1.4 / 1.8 ms | 51 / 52 |
-| Status filter + sort by name: first page | 1.2 ms | 2.0 ms | 413 |
-| Search: common word / no match | 62 / 400 ms | 122 / 434 ms | 1,000,000 |
-| Create / change status / delete | 0.9 / 1.7 / 1.0 ms | 2.3 / 2.5 / 2.1 ms | – |
+| Newest first: first page | 1.1 ms | 2.1 ms | 51 |
+| Newest first: from row 500,000 | 1.4 ms | 1.8 ms | 52 |
+| Status filter: first page / from row 60,000 | 1.0 / 1.3 ms | 1.3 / 1.5 ms | 51 / 52 |
+| Sort by name: first page / from row 500,000 | 1.0 / 1.3 ms | 1.3 / 1.9 ms | 51 / 52 |
+| Status filter + sort by name: first page | 1.1 ms | 1.4 ms | 413 |
+| Search: common word / no match | 85 / 428 ms | 90 / 448 ms | 1,000,000 |
+| One job's status history | 0.9 ms | 1.4 ms | 3 |
+| Create / change status / delete | 0.9 / 1.7 / 1.1 ms | 1.2 / 2.4 / 1.7 ms | – |
 
 The alternatives, as database time only:
 
 | | Used here | Alternative |
 |---|---|---|
-| Page at row 500,000 | 0.02 ms (keyset) | 127 ms (`OFFSET`) |
+| Page at row 500,000 | 0.02 ms (keyset) | 115 ms (`OFFSET`) |
 | Filter by a common status | 0.02 ms (`current_status`) | 0.45 ms (look up each job's latest status) |
-| Filter by a status no job has | 0.01 ms (`current_status`) | 3,466 ms (look up each job's latest status) |
+| Filter by a status no job has | 0.01 ms (`current_status`) | 2,984 ms (look up each job's latest status) |
 
 **Scrolling** through 5,000 jobs in Chromium: at most 29 rows in the DOM, no visible loading, and a longest
-frame of 67 ms. Memory grew from 3.9 to 6.7 MB. Changing a status with all 5,000 loaded sent one request.
+frame of 50 ms. Memory grew from 4.3 to 7.2 MB. Changing a status with all 5,000 loaded sent one request.
 
 ### Trade-offs and limits
 
 - **Search scans the whole table,** because a normal index can't find text in the middle of a name. It's the
-  only slow query.
+  only slow query. The UI doesn't use it yet.
+- **Sorting names properly made search slower.** By default, this Postgres image sorts by byte value: "Zebra"
+  before "apple", and "é" after "z". The name column now uses language rules (an ICU collation). Sorting is as
+  fast as before, but comparing upper-cased names takes about 90 ms longer per million rows.
+- **A change in a filtered or sorted view reloads every page loaded so far.** After scrolling past 1,000 jobs,
+  one status change reloaded 21 pages (44 kB) in about 0.3 s. The new status still shows at once. On a slow
+  network, the row would take longer to leave the view.
 - **Status filter + sort by name has no index of its own.** Postgres reads jobs in name order and skips the
   other statuses. That's fine when a status is common. With a status on 0.8% of jobs, it read about 6,000
-  rows in 0.9 ms. At 0.08%, it fetched all 846 matches and sorted them, in 6.7 ms. The cost grows with the
+  rows in 1 ms. At 0.08%, it fetched all 846 matches and sorted them, in 8.4 ms. The cost grows with the
   table, but I didn't think this justified a fourth index yet.
 - **`current_status` is a copy, so it could drift.** All API writes go through one service that locks the job
   and updates both, but nothing in the database enforces that. A manual SQL update could break it.
@@ -110,7 +120,7 @@ frame of 67 ms. Memory grew from 3.9 to 6.7 MB. Changing a status with all 5,000
 
 ### What I'd do next at larger scale
 
-1. **Add a trigram index for search.** Tested here: a search with no match drops from 400 ms to 0.6 ms, for
+1. **Add a trigram index for search.** Tested here: a search with no match drops from 430 ms to 0.6 ms, for
    45 MB of disk. It needs at least three letters to help.
 2. **Load-test with concurrent users,** then size the gunicorn workers and add connection pooling.
 3. **Check `current_status` against the history regularly,** or enforce it with a database trigger.

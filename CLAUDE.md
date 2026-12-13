@@ -50,7 +50,7 @@ The evaluator clones the repo on a clean Linux/macOS machine and runs **`make te
 | Status menu | `@radix-ui/react-dropdown-menu` (the only Radix package) | latest stable |
 | Font       | Geist, self-hosted with `@fontsource-variable/geist` (no font CDN) | latest stable |
 | Data layer | TanStack Query, TanStack Virtual         | latest stable              |
-| Routing    | React Router (only if doing the job-details stretch goal) | latest stable |
+| Routing    | `react-router` 8 (data router)           | 8.5.x. Import `RouterProvider` from `react-router/dom`, the rest from `react-router` |
 | E2E        | Playwright (`@playwright/test`, exact version pin, Chromium only) | 1.66.x on `node:22-bookworm` |
 
 **Approved dependencies:** only the ones above plus dev tooling (ESLint with `@eslint/js`,
@@ -74,6 +74,7 @@ CSS custom properties.
 │   ├── prompt-log.md         # raw prompts, appended automatically by a hook (do not edit)
 │   ├── prompts.md            # the phased prompt playbook
 │   └── assignment.pdf        # git-ignored
+├── perf/                     # measurement scripts behind the README's numbers (own README)
 ├── backend/
 │   ├── Dockerfile, entrypoint.sh, requirements.txt
 │   ├── manage.py
@@ -91,15 +92,17 @@ CSS custom properties.
 │   └── src/
 │       ├── api/              # client.ts (typed fetch + ApiError), jobs.ts
 │       ├── types/            # job.ts (Job, StatusType, JOB_STATUSES as const)
-│       ├── hooks/            # useJobs, useCreateJob, useUpdateJobStatus, useDeleteJob
-│       ├── components/       # CreateJobForm, JobList, JobRow, StatusMenu, StatusBadge, DeleteConfirm,
-│       │                     # IconButton, ErrorBanner, EmptyState, ...
-│       ├── pages/            # JobsPage (+ JobDetailPage if stretch)
-│       ├── utils/            # time.ts, pointerInput.ts
+│       ├── router.tsx        # routes: /, /jobs/:id, * (404)
+│       ├── hooks/            # useJobs, useJob, useCreateJob, useUpdateJobStatus, useDeleteJob,
+│       │                     # jobsCache.ts (the cache rule, section 9), useToast, ...
+│       ├── components/       # AppLayout, CreateJobForm, JobsToolbar, JobList, JobRow, StatusMenu,
+│       │                     # RadioMenu, StatusHistory, DeleteConfirm, ToastProvider, Notice, ...
+│       ├── pages/            # JobsPage, JobDetailPage, NotFoundPage, CrashPage
+│       ├── utils/            # listParams.ts, listLink.ts, time.ts, pointerInput.ts
 │       └── styles/           # tokens.css (CSS variables), global.css
 └── e2e/
     ├── Dockerfile, package.json, playwright.config.ts
-    └── tests/                # jobs.spec.ts (+ helpers)
+    └── tests/                # jobs.spec.ts, list-views.spec.ts, job-detail.spec.ts (+ helpers)
 ```
 
 ## 5. Architecture
@@ -125,7 +128,7 @@ class StatusType(models.TextChoices):
     FAILED = "FAILED"; CANCELLED = "CANCELLED"
 
 class Job(models.Model):
-    name = CharField(max_length=255)
+    name = CharField(max_length=255, db_collation="und-x-icu")  # see below
     created_at = DateTimeField(auto_now_add=True)
     updated_at = DateTimeField(auto_now=True)
     current_status = CharField(max_length=16, choices=StatusType.choices,
@@ -149,6 +152,11 @@ class JobStatus(models.Model):
 
 The composite indexes serve the list queries: the default newest-first list, the status
 filter, and `ordering=name`/`-name`. Postgres can scan each one in either direction.
+
+**Names sort by language rules.** `postgres:17-alpine` sorts by byte value by default, which puts
+"Zebra" before "apple" and "é" after "z". The ICU collation on `Job.name` (migration `0002`) fixes
+that. It is deterministic, so equality and the name cursor still work. The cost: search scans
+take about 90 ms longer per million rows.
 
 **No single-column indexes** on `created_at`, `current_status` or `JobStatus.job`
 (`db_index=False`). The composite indexes already lead with those columns, so separate indexes
@@ -199,7 +207,7 @@ All endpoints are under `/api/`, use JSON, and return DRF's default error shapes
 | GET | `/api/jobs/<id>/` | – | 200 Job | 404 if missing. |
 | PATCH | `/api/jobs/<id>/` | `{"status_type": "RUNNING"}` and/or `{"name": "..."}` | 200 Job | A `status_type` always creates a new JobStatus, even if it equals the current one, because the spec says every update records an entry. Invalid value → 400 `{"status_type": [...]}`. `name` follows the POST rules; a rename bumps `updated_at` but records no status. Empty body → 400 `{"non_field_errors": [...]}`. 404 if missing. PUT → 405. |
 | DELETE | `/api/jobs/<id>/` | – | 204 | Cascades JobStatus rows. 404 if missing. |
-| GET | `/api/jobs/<id>/statuses/` | – | 200 list | Stretch goal: history, newest first. |
+| GET | `/api/jobs/<id>/statuses/` | – | 200 plain list | `[{"id", "status_type", "timestamp"}]`, newest first. Not paginated. 404 if the job is missing. Two queries, however long the history. |
 
 **List query params:**
 
@@ -263,8 +271,27 @@ filter. The tests assert this with `assertNumQueries(1)`.
   carrying `status`, a message and DRF field errors. Network failures become `ApiError`s too.
 - Data fetching uses TanStack Query:
   - `useJobs(filters)` → `useInfiniteQuery` following `next` cursors.
-  - Mutations invalidate or update the jobs query, so the UI updates without a page reload.
   - Status changes are optimistic, with rollback and an error message on failure.
+- **Cache rule** (`hooks/jobsCache.ts`), because a refetch reloads every page loaded so far:
+  - **Default view** (no filter, newest first): edit the cache in place. Don't refetch.
+  - **Filtered or sorted views:** edit in place so the pill changes at once, then refetch after
+    the server answers. Only the server knows if a job still belongs there, and where.
+  - If several status changes overlap, only the last one to finish refetches. Earlier, it would
+    bring back the old status of the others.
+  - Deletes are edited in place in every view: removing a row is always right.
+  - Lists count as fresh for 30 s, so going back to one doesn't reload it.
+- **Routes:** `/`, `/jobs/:id`, and `*` for "Page not found". nginx serves the app for all of them
+  with HTTP 200, so the 404 is only in the UI.
+- **The view lives in the URL:** `/?status=FAILED&ordering=name`. Unknown values count as the
+  default and never reach the API. Defaults are left out. Never copy these into React state.
+- **Back to the list:** the link from a job keeps the filter, sort and scroll position. `JobList`
+  saves its row heights per view, because rows on phones are taller than the first estimate.
+- **Timeline wording:** PENDING and RUNNING show "for 2 hr so far" when current. COMPLETED, FAILED
+  and CANCELLED show when they happened ("3 days ago"). Earlier entries show how long they lasted.
+- **Toasts** (`useToast`) are for successful actions only; errors stay next to what failed. Send them
+  from the mutation's own options, so they still show if the row is gone. The one `role="status"`
+  region in `ToastProvider` announces each toast once. The visible toasts aren't live regions.
+- **Page titles:** `usePageTitle("Jobs")` → "Jobs · Job Management Dashboard".
 - **Large lists:** render with TanStack Virtual and fetch the next page when the user scrolls
   near the end. Never load everything.
 - Form validation: the trimmed name is required, max 255. Show an inline error with
@@ -285,9 +312,16 @@ filter. The tests assert this with `assertNumQueries(1)`.
   - Accessible names: "Job name", "Create job", "Status for {name}" (opens the menu; its items are
     `menuitemradio`, named by status label), "Delete {name}", "Confirm delete {name}", "Cancel".
     Look for "Cancel" inside its row, because two rows can be confirming at once.
+  - Also: the job's name (link to its page), "Filter by status" (navigation; its links are named by
+    status label or "All", and the selected one has `aria-current="true"`), "Sort: {label}" (opens a
+    menu of `menuitemradio`), "Back to jobs", "Status history" (list), "Notifications" (region),
+    "Dismiss" (in a toast). Toasts have `data-testid="toast"`.
   - The pill shows a new status before it is saved. The status button has `aria-busy="true"` until
     the server answers, and a failed save rolls the text back. To prove a save, wait for the new
-    text, then `aria-busy="false"`, then check the text again.
+    text, then `aria-busy="false"`, then check the text again. In a filtered view the row may leave
+    once it is saved, so wait for the toast instead.
+  - After a status is chosen, Radix moves focus back to the pill about 15 ms later. A script that
+    types elsewhere at once can lose focus, so wait for the saved state or the toast first.
 - Local hot-reload dev (optional, needs Node on the host): `make dev-backend` starts db and
   backend with port 8000 published, then `cd frontend && npm run dev`. `vite.config.ts` proxies
   `/api` → `http://localhost:8000`.
@@ -310,6 +344,13 @@ filter. The tests assert this with `assertNumQueries(1)`.
   3. Delete a job → it disappears, and stays gone after reload.
   4. Submitting an empty or whitespace name shows a validation error and sends no request.
   5. API failure → an error message is shown (use `page.route` to return a 500).
+  6. Filter by status → a job whose status changes leaves the view, with a toast. The filter
+     survives a reload, and Back returns to the previous view.
+  7. Sort by name → the order is right, survives a reload, and a new job goes to its place.
+  8. Open a job → its history grows with each status change and is complete after a reload. The back
+     link keeps the filter.
+  9. Delete from a job's page → back on the list, with a toast.
+  10. A missing job and an unknown URL → a 404 page with a way back.
 - Check for flakiness with `make test && make test`.
 
 ## 11. How to work in this repo (Claude Code)
