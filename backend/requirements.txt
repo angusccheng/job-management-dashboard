@@ -1,5 +1,12 @@
-Django~=6.1.4
-djangorestframework~=3.18.3
-django-filter~=26.2
-psycopg[binary]~=3.3.10
-gunicorn~=27.0.1
+# Exact versions, including what these packages depend on, so every build installs the same
+# code. To upgrade, change a version here, then run `make test-backend` and `make test`.
+Django==6.1.4
+djangorestframework==3.18.3
+django-filter==26.2
+psycopg[binary]==3.3.10
+gunicorn==27.0.1
+
+# Dependencies of the packages above
+asgiref==3.13.0
+psycopg-binary==3.3.10
+sqlparse==0.6.1

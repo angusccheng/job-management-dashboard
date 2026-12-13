@@ -12,8 +12,11 @@ UNIT_PROJECT  ?= jobdash-unit
 
 # Main stack (make up / stop / clean)
 DC      := FRONTEND_PORT=$(APP_PORT) $(COMPOSE) -f docker-compose.yml
-# Isolated stack for E2E runs: own project name, own volume, own port -> fresh DB every run
-DC_TEST := FRONTEND_PORT=$(TEST_PORT) $(COMPOSE) -f docker-compose.yml -p $(TEST_PROJECT) --profile test
+# Isolated stack for E2E runs: own project name, own volume -> fresh DB every run.
+# The tests reach it inside Docker, so it publishes no fixed port (0 = any free one) and a
+# busy port can't fail make test. KEEP_STACK=1 publishes TEST_PORT, to look at it afterwards.
+TEST_HOST_PORT := $(if $(filter 1,$(KEEP_STACK)),$(TEST_PORT),0)
+DC_TEST := FRONTEND_PORT=$(TEST_HOST_PORT) $(COMPOSE) -f docker-compose.yml -p $(TEST_PROJECT) --profile test
 # Isolated stack for backend unit tests
 DC_UNIT := $(COMPOSE) -f docker-compose.yml -p $(UNIT_PROJECT)
 
