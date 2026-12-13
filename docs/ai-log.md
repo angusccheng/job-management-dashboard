@@ -1154,6 +1154,129 @@ puts the job at the top of the list. Screenshots at 1280px and 375px of every ne
   untested. Touch was emulated in Chromium.
 - **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
 
+### Follow-up: header and create redesign (2026-12-13)
+
+**Your decisions:**
+- The header has the logo and title on the left and an always-visible search bar on the right, "Search
+  jobs…" with the ⌘K / Ctrl K hint inside. No expanding search icon. Results and keys work as before.
+- No + in the header. A quiet, outlined "New job" goes at the right end of the toolbar, after the sort
+  menu. It slides open a full-width create row below the toolbar: about 300 ms, easing out, off under
+  reduced motion. Same rules as before, and "Create your first job" opens the same row.
+- No filled blue buttons in the header or toolbar; blue is a small accent.
+- Lucide's Layers icon in the text colour replaces the blue chip. The favicon is a black tile with a white
+  stack, and must show on light and dark tabs.
+- Remove the old expanding-icon code; at 375px the search can shrink, the toolbar wraps, and New job
+  stays easy to reach.
+
+**What was done:**
+- `HeaderSearch` is always rendered; "open" now means its results panel is showing. A click in the bar,
+  typing, ⌘K / Ctrl K or "/" opens it. Escape clears, then closes the results, and focus stays in the
+  bar. A click elsewhere or Tab out closes them and empties the bar.
+- **cmdk always marks its field `aria-expanded="true"`,** and its own value comes after ours, so a
+  prop can't change it. `HeaderSearch` sets the attribute itself, and React leaves it alone afterwards.
+- `CreateJobRow` replaces `HeaderCreate`, and its state lives in `JobsPage`. New job only opens the row
+  or moves focus back into it; it never closes it, so it can't lose a draft.
+  - The row slides by growing a grid row from `0fr` to `1fr`.
+  - Clipping alone would leave a closed row focusable, read by screen readers and "visible" to
+    Playwright. So it is `inert` at once, and `visibility: hidden` once it has slid shut. On opening it
+    is visible at once, so focus can move in straight away.
+- **An empty row closes on `click`, not on pointer down.** Closing moves the whole list up, and with
+  pointer down the click would land on a different row. This is the same bug class as the "one click
+  from an empty Create to Search" fix earlier in this phase. That fix's code went with the header
+  Create.
+- Removed `HeaderCreate`, the header-action context (`useHeaderActions`), the `primary` and
+  bottom-tooltip options of `IconButton`, the `grow` animations and `--color-accent-hover`.
+- At 375px the title wraps onto two lines rather than being cut. The bar keeps at least 9.5rem, and
+  while the results are open the title shrinks to its logo.
+- **Bundle:** the app file is 253.61 kB (80.21 kB gzipped), so the README's 254 / 80 kB still holds.
+
+### Verification (real output)
+
+| Check | Result |
+|---|---|
+| Lint, build, E2E typecheck | exit 0 |
+| The logo commit alone (`git archive`) | lint and build exit 0 |
+| `make test-backend` | exit 0, "No changes detected", 57 tests OK (backend unchanged) |
+| Suite 5 times in a row on one stack | 23 passed each time (13.6 to 13.9 s) |
+| `make test`, twice | exit 0 both times, 23 passed (13.8 s and 13.6 s) |
+
+No test containers, volumes or networks were left afterwards.
+
+**Did the changed tests catch bugs?** Every break was caught:
+
+| What I broke | Caught by |
+|---|---|
+| The row closes on pointer down | "a half-typed name stays…": with motion off, the click on a job no longer opens it |
+| A closed row isn't hidden | "New job opens an empty field…" and "a half-typed name stays…" |
+| New job toggles the row | 4 tests, including the double-click one |
+| Escape closes a row that has text | "a half-typed name stays…" |
+| Search always says it is expanded | "opens with its shortcuts…" |
+| Escape takes focus out of the search | "opens with its shortcuts…" |
+| A second open doesn't move focus back into the row | "an empty list offers…" |
+
+**Scripted checks** (not committed):
+- **Slide:** the row's height by frame was 0, 15, 27, 38, 47, 53, then 56 px, over about 300 ms. Under
+  reduced motion it is 56 px from the first frame.
+- **List:** with the row open and showing an error, I scrolled to 2,000, 6,000 and 9,300 px. The list
+  had no gaps; its once-measured offset is covered by overscan.
+- **Tab order:**
+  - Row closed: title, search bar, the six filters, sort, New job, then the list. The closed row is
+    skipped.
+  - Row open: New job, Job name, Create, then the list.
+- **Touch at 375:** New job, Create, the search bar and a result all work by tap.
+- **Phone header at 375:** the title is on two lines, the bar is 152 px wide, and "Search jobs…" fits.
+  This holds both with a desktop scrollbar and on an emulated phone.
+- **Favicon:** drawn at 16, 32 and 64 px on white, light grey and two dark tab colours, in light and dark
+  mode. It shows on all of them.
+- **Screenshots at 1280px and 375px:** the header, the toolbar with New job, the row open with an error
+  and with text, and search results.
+
+### Errors, redos and corrections
+
+1. **My mutation script reverted two files and broke the working tree.** It put files back with `git
+   checkout`, which restores the last commit, and this work wasn't committed yet:
+   - `JobsPage.tsx` and `HeaderSearch.tsx` went back to their committed versions.
+   - The new files were untracked, so `CreateJobRow.tsx` and its CSS couldn't be put back at all, and
+     kept three of the mutations.
+
+   Four later mutations then reported "build failed", and `git status` showed why. I re-ran my edit
+   scripts and reversed the mutations by hand. The rebuilt bundle had the same content hashes (JS and
+   CSS) as before the damage. The script now restores each file from a copy, and I reran all seven
+   mutations.
+2. **The search icon sat on top of the placeholder.** The bar's left padding was overridden by the
+   padding it composes from the create row's CSS, which now loads later. A two-class selector fixes it
+   whatever the load order. Found in the screenshots.
+3. **The phone header took two goes.** At first the title was cut off ("Job Management Das…") next to a
+   108 px bar. Letting it wrap then gave three lines, because a desktop scrollbar takes 15 px at 375. I
+   measured "Job Management" (134 px) and set the bar's minimum from that.
+4. **A screenshot showed the page scrolled 73 px after clicking Create.** I traced it with probes: a DOM
+   click didn't scroll, so it wasn't the app. Playwright scrolls and retries when it clicks a button
+   that is still sliding open. The screenshot test now waits for the slide, and CLAUDE.md notes it.
+5. **Lint rejected a ref inside an object literal** passed as a prop, as reading a ref during render.
+   The toolbar takes flat props instead.
+6. **A test check of mine would always have failed:** an empty cmdk results list has no height, so
+   `toBeVisible()` fails on it. The test checks the hint text instead.
+
+### Decisions for you to review
+
+- **Create is now only on the list page.** To create from a job's page, go back first. A half-typed name
+  is lost when you leave the list, because the row belongs to that page; it survives filter and sort
+  changes.
+- **New job isn't in the sticky header,** so after scrolling far down it is out of sight until you
+  scroll back up.
+- **Escape on an empty search bar keeps focus in the bar** (there is no button to return it to). Closing
+  the results empties the bar.
+- **Links in this app aren't blue;** they take the text colour. So blue is only in focus rings, the
+  focused field's border and running jobs. Tell me if you want blue links.
+- **Create is outlined like the other buttons,** so there is no filled primary button anywhere now.
+
+### Left unverified
+
+- The favicon in real browser tabs: I only drew it on tab-coloured backgrounds in Chromium.
+- Safari: `:has()`, `overflow: clip` and `inert` are all supported since Safari 15.4 to 16, but I
+  haven't run Safari.
+- Real phones.
+
 ### My notes
 
 _(yours)_

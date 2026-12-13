@@ -96,8 +96,8 @@ CSS custom properties.
 │       ├── router.tsx        # routes: /, /jobs/:id and * (404), the last two loaded on demand
 │       ├── hooks/            # useJobs, useJob, useCreateJob, useUpdateJobStatus, useDeleteJob,
 │       │                     # jobsCache.ts (the cache rule, section 9), useJobSearch,
-│       │                     # useHeaderActions, useAnnounceLoading, ...
-│       ├── components/       # AppLayout, HeaderSearch, HeaderCreate, JobsToolbar, JobList, JobRow,
+│       │                     # useAnnounceLoading, ...
+│       ├── components/       # AppLayout, HeaderSearch, JobsToolbar, CreateJobRow, JobList, JobRow,
 │       │                     # StatusMenu, RadioMenu, StatusHistory, DeleteJobButton, Toast, Notice, ...
 │       ├── pages/            # JobsPage, JobDetailPage, NotFoundPage, CrashPage, lazyPages.ts
 │       ├── utils/            # listParams.ts, listLink.ts, time.ts, pointerInput.ts
@@ -298,24 +298,33 @@ filter. The tests assert this with `assertNumQueries(1)`.
   the row is gone. They stack bottom right, one line each, with long names cut by CSS only. Sonner's
   list is the one live region that announces them; our own `role="status"` region
   (`LoadingAnnouncer`) is for "Loading…" messages only.
-- **Header** (sticky, on every page): a search button and a + button. At most one of them is open
-  (`useHeaderActions`); opening one closes the other. A pointer down on one never closes the other
-  (its click does): closing first moves the clicked button away before the click lands. On phones
-  the title shrinks to its icon while one is open. `html { scroll-padding-top }` keeps focused
-  elements clear of the header, and `RadioMenu` closes once its pill slides under it (a pixel
-  `rootMargin`, because IntersectionObserver takes no CSS variables).
-  - **Create** (`HeaderCreate`): + opens a "Job name" field; Enter or + creates. The + button is
-    never a submit button: the click that opens the field would submit it. The second click of a
-    double-click is ignored. The field stays open after a create, and closes with Escape or a click
-    elsewhere only when empty, so a half-typed name survives (also while Search is open). The empty
-    list's "Create your first job" opens it.
-  - **Search** (`HeaderSearch`, cmdk): ⌘K (Mac) / Ctrl K, or "/" when not typing, opens it; not
-    while a dialog or menu is open. From 3 characters and a 200 ms pause it asks
-    `/api/jobs/?search=…&page_size=10` (newest first) and says when there are more. Arrows and Enter
-    or a click open the job; Escape clears, then closes. Enter does nothing while the results are
-    for an earlier term (`data-stale` on the list). cmdk settings: `shouldFilter={false}`, items
-    valued by job id (names repeat), `vimBindings={false}`. Home and End move the cursor.
-    Opening a job from search keeps the way back to the list.
+- **Header** (sticky, on every page): the Layers logo in the text colour and "Job Management
+  Dashboard" on the left, the search bar on the right. On phones the title wraps onto two lines
+  rather than being cut, the bar keeps at least 9.5rem, and the title shrinks to its logo while the
+  results are open. `html { scroll-padding-top }` keeps focused elements clear of the header, and
+  `RadioMenu` closes once its pill slides under it (a pixel `rootMargin`, because
+  IntersectionObserver takes no CSS variables).
+- **Blue is a small accent:** focus rings, the focused field's border and running jobs. No filled
+  blue buttons. The favicon is a black tile with a white stack, with a light edge on dark tabs.
+- **Search** (`HeaderSearch`, cmdk): always visible, "Search jobs…" with the ⌘K (Mac) / Ctrl K hint
+  inside (not on phones, and gone once there is text). A click in the bar, typing, ⌘K / Ctrl K, or
+  "/" when not typing opens the results; not while a dialog or menu is open. From 3 characters and
+  a 200 ms pause it asks `/api/jobs/?search=…&page_size=10` (newest first) and says when there are
+  more. Arrows and Enter or a click open the job. Escape clears, then closes the results; focus
+  stays in the bar, where typing reopens them. A click elsewhere, or Tab out, closes them and
+  empties the bar. Enter does nothing while the results are for an earlier term (`data-stale` on
+  the list). cmdk settings: `shouldFilter={false}`, items valued by job id (names repeat),
+  `vimBindings={false}`. cmdk always renders `aria-expanded="true"`, so `HeaderSearch` sets it
+  itself. Home and End move the cursor. Opening a job from search keeps the way back to the list.
+- **Create** (`CreateJobRow`, on the list page only): "New job" (outlined, after the sort menu)
+  slides open a full-width row below the toolbar, a "Job name" field and a Create button (300 ms
+  ease-out, none under reduced motion). New job only opens it, or moves focus back into it; it
+  never closes it. Enter or Create creates. The row stays open after a create, and closes with
+  Escape or a click elsewhere only when empty, so a half-typed name survives. A click elsewhere
+  closes it on `click`, not pointer down: closing moves everything below it up, and the click would
+  land on something else. Openers carry `data-opens-create`. While closed the row is `inert` and,
+  once it has slid shut, `visibility: hidden` (clipping alone would leave it focusable and
+  "visible" to Playwright). The empty list's "Create your first job" opens it.
 - **Page titles:** `usePageTitle("Jobs")` → "Jobs · Job Management Dashboard".
 - **Large lists:** render with TanStack Virtual and fetch the next page when the user scrolls
   near the end. Never load everything.
@@ -337,16 +346,19 @@ filter. The tests assert this with `assertNumQueries(1)`.
   375px wide), visible focus states, loading skeletons, an empty state.
 - Testability: prefer accessible roles and labels. Add `data-testid` only where roles are
   ambiguous (e.g. `data-testid="job-row"` with `data-job-id`).
-  - Accessible names: "Create job" (the + button; `aria-expanded`), "Job name" (its field),
-    "Search jobs" (the button, then the `combobox`), "Search results" (`listbox` of `option`s),
-    "Create your first job", "Status for {name}" (opens the menu; its items are `menuitemradio`,
-    named by status label), "Delete {name}" (the trash button), then the `alertdialog`
-    "Delete {name}?" with "Cancel" and "Delete".
+  - Accessible names: "Search jobs" (the `combobox`; `aria-expanded` follows the results),
+    "Search results" (`listbox` of `option`s), "New job" (`aria-expanded`, `aria-controls` the
+    row), "Job name" (its field), "Create" (use `exact: true`), "Create your first job",
+    "Status for {name}" (opens the menu; its items are `menuitemradio`, named by status label),
+    "Delete {name}" (the trash button), then the `alertdialog` "Delete {name}?" with "Cancel" and
+    "Delete".
   - Also: the job's name (link to its page), "Filter by status" (navigation; its links are named by
     status label or "All", and the selected one has `aria-current="true"`), "Sort: {label}" (opens a
     menu of `menuitemradio`), "Back to jobs", "Status history" (list), "Dismiss" (in a toast).
     Toasts have `data-testid="toast"`.
   - Playwright won't click a button with `aria-disabled="true"`: it waits for it to be enabled.
+  - A click on Create while the row is still sliding open works, but Playwright may scroll the page
+    to make it. Wait for the slide before a screenshot.
   - The pill shows a new status before it is saved. The status button has `aria-busy="true"` until
     the server answers, and a failed save rolls the text back. To prove a save, wait for the new
     text, then `aria-busy="false"`, then check the text again. In a filtered view the row may leave
@@ -386,8 +398,9 @@ filter. The tests assert this with `assertNumQueries(1)`.
   10. A missing job and an unknown URL → a 404 page with a way back.
   11. Search → by click, Ctrl K and "/"; arrows and Enter open a job (also one of two with the same
       name); no results, an error with Retry, and Enter ignored while results are stale.
-  12. The header: + opens the field without submitting it (even on a double-click), search and
-      create take turns and keep a draft, and the empty list's button opens Create.
+  12. Create: New job opens the row without submitting it (even on a double-click), a draft survives
+      Escape, a search and a click elsewhere, an empty row closes on a click elsewhere without
+      stealing that click, and the empty list's button opens the row.
 - Check for flakiness with `make test && make test`.
 
 ## 11. How to work in this repo (Claude Code)
