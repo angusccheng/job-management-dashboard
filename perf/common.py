@@ -33,3 +33,9 @@ def deep_url(position: int, *, ordering: str = "-created_at", status: str | None
     value, pk = jobs.values_list(order.field, "pk")[position - 1]
     params["cursor"] = _encode_cursor(Cursor(ordering, value, pk, reverse=False))
     return list_url(**params)
+
+
+def statuses_url() -> str:
+    """The history of a job that failed, so one with several entries."""
+    job_id = Job.objects.filter(current_status="FAILED").values_list("pk", flat=True)[0]
+    return f"{JOBS_URL}{job_id}/statuses/"

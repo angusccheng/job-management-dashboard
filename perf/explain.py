@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterator
 from statistics import median
 from typing import Any
 
-from .common import deep_url, list_url  # first: it sets Django up
+from .common import deep_url, list_url, statuses_url  # first: it sets Django up
 
 from django.db import connection, transaction
 from django.db.models import F, OuterRef, Subquery
@@ -29,20 +29,21 @@ RUNS = 5
 PAGE = 51  # what the API fetches: a page of 50, plus one row to see if there is more
 
 
-def capture_sql(run: Callable[[], object]) -> str:
+def capture_sql(run: Callable[[], object], expected: int = 1) -> str:
+    """The SQL of the last of the `expected` queries."""
     with CaptureQueriesContext(connection) as queries:
         run()
-    assert len(queries) == 1, f"expected exactly one query, got {len(queries)}"
-    return queries[0]["sql"]
+    assert len(queries) == expected, f"expected {expected} queries, got {len(queries)}"
+    return queries[-1]["sql"]
 
 
-def api_sql(url: str) -> str:
+def api_sql(url: str, expected: int = 1) -> str:
     def get() -> None:
         # DEBUG is off, so the host must be in ALLOWED_HOSTS ("testserver" is not).
         response = Client(HTTP_HOST="localhost").get(url)
         assert response.status_code == 200, response.content
 
-    return capture_sql(get)
+    return capture_sql(get, expected)
 
 
 def explain(sql: str) -> dict[str, Any]:
@@ -115,6 +116,8 @@ def explain_api(plans: bool) -> None:
         ("search=protein (about 1 job in 15)", api_sql(list_url(search="protein"))),
         ("search=#12345 (a few jobs)", api_sql(list_url(search="#12345"))),
         ("search=zzz (no match)", api_sql(list_url(search="zzz"))),
+        # Two queries: the job (for the 404), then its history, which is the one explained here.
+        ("one job's status history", api_sql(statuses_url(), expected=2)),
     ]  # fmt: skip
     contrast = [
         ("OFFSET 500,000", capture_sql(lambda: list(newest_first[500_000 : 500_000 + PAGE]))),

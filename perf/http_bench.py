@@ -16,7 +16,7 @@ from http.client import HTTPConnection
 from statistics import median
 from typing import Any
 
-from .common import JOBS_URL, deep_url, list_url  # first: it sets Django up
+from .common import JOBS_URL, deep_url, list_url, statuses_url  # first: it sets Django up
 
 from jobs.models import Job
 
@@ -91,6 +91,7 @@ def reads() -> None:
     measure("search=protein (about 1 job in 15)", same_page(list_url(search="protein")))
     measure("search=#12345 (a few jobs)", same_page(list_url(search="#12345")), SLOW_SAMPLES)
     measure("search=zzz (no match)", same_page(list_url(search="zzz")), SLOW_SAMPLES)
+    measure("one job's status history", same_page(statuses_url()))
 
 
 def writes() -> None:
