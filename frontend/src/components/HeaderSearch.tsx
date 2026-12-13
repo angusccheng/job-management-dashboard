@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useHeaderActions } from "../hooks/useHeaderActions.ts";
+import { HEADER_ACTION_ATTRIBUTE, useHeaderActions } from "../hooks/useHeaderActions.ts";
 import { SEARCH_LIMIT, SEARCH_MIN_LENGTH, useJobSearch } from "../hooks/useJobSearch.ts";
 import { jobLinkState } from "../utils/listLink.ts";
 import { Button } from "./Button.tsx";
@@ -105,7 +105,9 @@ export function HeaderSearch() {
   useEffect(() => {
     if (!isOpen) return;
     function handlePointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !wrapperRef.current?.contains(event.target)) close();
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest(`[${HEADER_ACTION_ATTRIBUTE}]`)) return;
+      close();
     }
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
@@ -142,7 +144,7 @@ export function HeaderSearch() {
 
   if (!isOpen) {
     return (
-      <div className={styles.search}>
+      <div className={styles.search} data-header-action>
         <IconButton
           ref={buttonRef}
           icon={Search}
@@ -159,7 +161,13 @@ export function HeaderSearch() {
 
   const status = searchStatus(search);
   return (
-    <div ref={wrapperRef} className={styles.search} data-open onBlur={handleBlur}>
+    <div
+      ref={wrapperRef}
+      className={styles.search}
+      data-header-action
+      data-open
+      onBlur={handleBlur}
+    >
       <Command
         className={styles.command}
         label="Search jobs"

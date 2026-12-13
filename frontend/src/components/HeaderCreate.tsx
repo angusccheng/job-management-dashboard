@@ -10,7 +10,11 @@ import {
 } from "react";
 import { ApiError } from "../api/client.ts";
 import { useCreateJob } from "../hooks/useCreateJob.ts";
-import { OPENS_CREATE_ATTRIBUTE, useHeaderActions } from "../hooks/useHeaderActions.ts";
+import {
+  HEADER_ACTION_ATTRIBUTE,
+  OPENS_CREATE_ATTRIBUTE,
+  useHeaderActions,
+} from "../hooks/useHeaderActions.ts";
 import { JOB_NAME_MAX_LENGTH } from "../types/job.ts";
 import styles from "./HeaderCreate.module.css";
 import { IconButton } from "./IconButton.tsx";
@@ -74,7 +78,7 @@ export function HeaderCreate() {
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (wrapperRef.current?.contains(target)) return;
-      if (target.closest(`[${OPENS_CREATE_ATTRIBUTE}]`)) return;
+      if (target.closest(`[${OPENS_CREATE_ATTRIBUTE}], [${HEADER_ACTION_ATTRIBUTE}]`)) return;
       setOpenAction(null);
     }
     document.addEventListener("pointerdown", handlePointerDown);
@@ -132,6 +136,7 @@ export function HeaderCreate() {
     <form
       ref={wrapperRef}
       className={styles.create}
+      data-header-action
       data-open={isOpen || undefined}
       onSubmit={handleSubmit}
       noValidate

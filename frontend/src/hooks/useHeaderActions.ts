@@ -23,6 +23,12 @@ export function useHeaderActions(): HeaderActions {
 }
 
 /**
+ * On each header action. A pointer down on one doesn't close the other: its click does that, by
+ * opening its own. Closing first would move the clicked button away before the click lands.
+ */
+export const HEADER_ACTION_ATTRIBUTE = "data-header-action";
+
+/**
  * Put on a button that opens Create from elsewhere in the page. A pointer down on it doesn't count
  * as a click outside Create, so an open, empty Create doesn't close and reopen.
  */
