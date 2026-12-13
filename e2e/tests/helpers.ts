@@ -52,6 +52,16 @@ export async function submitJobForm(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Create", exact: true }).click();
 }
 
+/**
+ * Waits for the first page of jobs (or the empty state). React runs the first render's effects
+ * before it renders the data, so after this, global listeners such as the search shortcuts exist.
+ */
+export async function waitForJobList(page: Page): Promise<void> {
+  const list = page.getByRole("list", { name: "Jobs", exact: true });
+  const empty = page.getByText("No jobs yet", { exact: true });
+  await expect(list.or(empty)).toBeVisible();
+}
+
 /** Scoped to the list, because toasts and the live region also contain names. */
 export function jobRow(page: Page, name: string): Locator {
   return page

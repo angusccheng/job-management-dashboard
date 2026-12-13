@@ -6,6 +6,7 @@ import {
   JOBS_PATH,
   jobNameInput,
   openCreateForm,
+  waitForJobList,
 } from "./helpers";
 
 /** What Django sends for an unhandled exception with DEBUG off. */
@@ -75,6 +76,8 @@ test("finds jobs by name, and the keyboard opens the one chosen", async ({ page,
 
 test("opens with its shortcuts, and Escape clears, then closes", async ({ page }) => {
   await page.goto("/");
+  // A key sent before the shortcut listener exists would be lost.
+  await waitForJobList(page);
 
   await page.keyboard.press("ControlOrMeta+K");
   await expect(searchField(page)).toBeFocused();
