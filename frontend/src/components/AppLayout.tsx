@@ -1,0 +1,42 @@
+import { Cpu } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { APP_NAME } from "../hooks/usePageTitle.ts";
+import styles from "./AppLayout.module.css";
+
+/** What every page shares: the header, the main area and what happens on a page change. */
+export function AppLayout() {
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPathname = useRef(pathname);
+
+  // Without this, focus would stay on a link that is no longer there, and screen readers would
+  // not notice the new page. Filter changes keep the pathname, so focus stays on the chip.
+  useEffect(() => {
+    if (previousPathname.current === pathname) return;
+    previousPathname.current = pathname;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  // Other pages have a more specific heading of their own.
+  const Title = pathname === "/" ? "h1" : "p";
+
+  return (
+    <>
+      <header className={styles.header}>
+        <div className={styles.container}>
+          <Title className={styles.title}>
+            <Link to="/" className={styles.home}>
+              <Cpu className={styles.titleIcon} size={20} aria-hidden="true" />
+              {APP_NAME}
+            </Link>
+          </Title>
+        </div>
+      </header>
+      <main ref={mainRef} className={styles.main} tabIndex={-1}>
+        <Outlet />
+      </main>
+      <ScrollRestoration />
+    </>
+  );
+}

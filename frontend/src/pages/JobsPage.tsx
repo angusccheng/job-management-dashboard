@@ -1,4 +1,3 @@
-import { Cpu } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { CreateJobForm } from "../components/CreateJobForm.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
@@ -6,10 +5,12 @@ import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { JobList } from "../components/JobList.tsx";
 import { JobListSkeleton } from "../components/JobListSkeleton.tsx";
 import { useJobs } from "../hooks/useJobs.ts";
+import { usePageTitle } from "../hooks/usePageTitle.ts";
 import type { Job } from "../types/job.ts";
 import styles from "./JobsPage.module.css";
 
 export function JobsPage() {
+  usePageTitle("Jobs");
   const {
     data: jobs,
     error,
@@ -39,15 +40,7 @@ export function JobsPage() {
 
   return (
     <>
-      <header className={styles.header}>
-        <div className={styles.container}>
-          <h1 className={styles.title}>
-            <Cpu className={styles.titleIcon} size={20} aria-hidden="true" />
-            Job Management Dashboard
-          </h1>
-        </div>
-      </header>
-      <main className={styles.main}>
+      <div className={styles.page}>
         <CreateJobForm onCreated={(job) => setAnnouncement(`Created ${job.name}`)} />
         <section aria-labelledby="jobs-heading">
           <h2 id="jobs-heading" ref={headingRef} tabIndex={-1} className="visually-hidden">
@@ -73,7 +66,7 @@ export function JobsPage() {
             />
           )}
         </section>
-      </main>
+      </div>
       {/* The page's only polite live region. Errors use role="alert" where they appear. */}
       <p className="visually-hidden" role="status">
         {isPending ? "Loading jobs…" : announcement}

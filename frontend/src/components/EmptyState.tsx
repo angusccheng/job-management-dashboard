@@ -1,12 +1,10 @@
 import { Inbox } from "lucide-react";
-import styles from "./EmptyState.module.css";
+import { Notice } from "./Notice.tsx";
 
 export function EmptyState() {
   return (
-    <div className={styles.empty}>
-      <Inbox size={28} strokeWidth={1.5} aria-hidden="true" />
-      <p className={styles.title}>No jobs yet</p>
-      <p>Enter a name above to create your first job.</p>
-    </div>
+    <Notice icon={Inbox} title="No jobs yet">
+      Enter a name above to create your first job.
+    </Notice>
   );
 }
