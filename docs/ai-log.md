@@ -1267,7 +1267,8 @@ No test containers, volumes or networks were left afterwards.
 - **Escape on an empty search bar keeps focus in the bar** (there is no button to return it to). Closing
   the results empties the bar.
 - **Links in this app aren't blue;** they take the text colour. So blue is only in focus rings, the
-  focused field's border and running jobs. Tell me if you want blue links.
+  focused field's border and running jobs. **Settled:** you chose to keep them that way, not even
+  blue on hover. A job's name gets an underline on hover; "Back to jobs" goes from grey to black.
 - **Create is outlined like the other buttons,** so there is no filled primary button anywhere now.
 - **The ⌘K / Ctrl K hint inside the bar is hidden on phones, in windows 640px wide or less, and on
   touch screens** (`pointer: coarse`, which includes touch laptops and iPads with a keyboard). It also
