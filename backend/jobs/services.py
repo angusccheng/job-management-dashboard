@@ -45,3 +45,14 @@ def update_job(job: Job, *, name: str | None = None, status_type: str | None = N
         if status_type is not None:
             locked = set_job_status(locked, status_type)
     return locked
+
+
+def delete_job(job: Job) -> None:
+    """Delete a job and its whole status history.
+
+    The job row is locked first, like a status change does. A status change in progress
+    therefore commits before the history is deleted, and its new row is deleted too. Without
+    the lock that row would be missed, and the foreign key check would fail at commit.
+    """
+    with transaction.atomic():
+        Job.objects.select_for_update().get(pk=job.pk).delete()

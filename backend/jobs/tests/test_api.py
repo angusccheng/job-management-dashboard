@@ -1,14 +1,19 @@
 import base64
 import json
+import threading
+import time
 from datetime import timedelta
 from typing import Any
+from unittest import mock
 from urllib.parse import urlsplit
 
+from django.db import connection, transaction
+from django.test import TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from jobs import services
 from jobs.models import Job, JobStatus, StatusType
@@ -169,6 +174,80 @@ class DeleteJobApiTests(APITestCase):
         self.assertEqual(
             self.client.delete(detail_url(999_999)).status_code, status.HTTP_404_NOT_FOUND
         )
+
+    def test_delete_of_a_job_deleted_meanwhile_is_404(self) -> None:
+        job = services.create_job("Gone in between")
+
+        # Another request deletes the job after this one has looked it up.
+        with mock.patch.object(services, "delete_job", side_effect=Job.DoesNotExist):
+            response = self.client.delete(detail_url(job.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class DeleteDuringStatusChangeTests(TransactionTestCase):
+    """A delete that arrives while a status change holds the job's lock.
+
+    Real transactions in two threads, because the bug only shows at commit: without the lock,
+    the delete misses the status row the other transaction is adding, then the foreign key
+    check fails when it commits.
+    """
+
+    def test_waits_for_the_status_change_and_deletes_its_row_too(self) -> None:
+        job = services.create_job("Raced")
+        status_added = threading.Event()
+        finish_status_change = threading.Event()
+        responses: list[int] = []
+        errors: list[BaseException] = []
+
+        def change_status() -> None:
+            # What services.set_job_status does, held open until the delete is waiting.
+            try:
+                with transaction.atomic():
+                    locked = Job.objects.select_for_update().get(pk=job.pk)
+                    JobStatus.objects.create(job=locked, status_type=StatusType.RUNNING)
+                    status_added.set()
+                    finish_status_change.wait(timeout=10)
+            finally:
+                connection.close()
+
+        def delete() -> None:
+            try:
+                responses.append(APIClient().delete(detail_url(job.pk)).status_code)
+            except BaseException as exc:  # noqa: BLE001 - reported by the assertion below
+                errors.append(exc)
+            finally:
+                connection.close()
+
+        changer = threading.Thread(target=change_status)
+        changer.start()
+        self.assertTrue(status_added.wait(timeout=10))
+        deleter = threading.Thread(target=delete)
+        deleter.start()
+        self.wait_for_a_blocked_query()
+        finish_status_change.set()
+        changer.join(timeout=10)
+        deleter.join(timeout=10)
+
+        self.assertEqual(errors, [])
+        self.assertEqual(responses, [status.HTTP_204_NO_CONTENT])
+        self.assertFalse(Job.objects.filter(pk=job.pk).exists())
+        self.assertFalse(JobStatus.objects.filter(job_id=job.pk).exists())
+
+    def wait_for_a_blocked_query(self) -> None:
+        """Until another connection waits for a row lock, so the order of events is fixed."""
+        deadline = time.monotonic() + 10
+        with connection.cursor() as cursor:
+            while time.monotonic() < deadline:
+                cursor.execute(
+                    "SELECT count(*) FROM pg_stat_activity"
+                    " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                )
+                row = cursor.fetchone()
+                if row and row[0] > 0:
+                    return
+                time.sleep(0.01)
+        self.fail("the delete never waited for the status change")
 
 
 class JobStatusesApiTests(APITestCase):

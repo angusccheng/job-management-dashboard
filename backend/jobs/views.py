@@ -70,6 +70,13 @@ class JobViewSet(viewsets.ModelViewSet):
             raise NotFound() from None
         return Response(JobSerializer(job).data)
 
+    def perform_destroy(self, instance: Job) -> None:
+        try:
+            services.delete_job(instance)
+        except Job.DoesNotExist:
+            # Deleted by another request since get_object().
+            raise NotFound() from None
+
     @action(detail=True, methods=["get"])
     def statuses(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """The job's status history, newest first (JobStatus's default ordering)."""
