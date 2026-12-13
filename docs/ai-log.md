@@ -894,3 +894,109 @@ and volume matched what I recorded at the start. `make test`: exit 0, 8 passed. 
 ### My notes
 
 _(yours)_
+
+## Phase 5a: Filters, job details, history and toasts (2026-12-12, Claude Code, plan mode first)
+
+**Goal:** three stretch goals (filter and sort, job details, status history), plus toasts, a favicon, page
+titles and 404 pages, in the Phase 2 design language.
+
+### Your choices
+
+- **Fix name sorting.** While planning, I found that Postgres here sorts names by byte value, so "Zebra" came
+  before "apple". You chose the migration over leaving it.
+- **Timeline wording.** I planned "for … so far" for every current status. You limited it to Pending and
+  Running. Finished jobs say when it happened ("Completed · 3 days ago").
+- **Toasts built by hand,** as you preferred. React Router is the only new dependency.
+
+### What was done
+
+- **Backend:** `GET /api/jobs/<id>/statuses/` (newest first, always two queries), and migration `0002`, which
+  gives `Job.name` a language-aware (ICU) collation.
+- **Toolbar:** status chips are links, so Back, Forward and "open in new tab" work. The sort menu shares its
+  behaviour with the status menu (`RadioMenu`). Both live in the URL.
+- **Cache rule:** the default view is still edited in memory. Filtered and sorted views are refetched once the
+  server has answered.
+- **Details page** with the history timeline. The back link keeps the filter, sort and scroll position.
+- **Toasts,** announced once by the existing live region.
+- **E2E:** 5 new tests, 13 in all. `perf/` now also measures the history query.
+
+### Verification (real output)
+
+| Check | Result |
+|---|---|
+| Lint, build, E2E typecheck | exit 0 each |
+| `make test-backend` | exit 0, "No changes detected", 57 tests OK (51 before) |
+| Suite 5 times in a row on one stack | 13 passed each time (5.2 to 5.8 s) |
+| `make test`, twice | exit 0 both times, 13 passed (5.2 s and 5.3 s) |
+
+After that, no containers, volumes or networks from the test stacks were left. Your main stack stayed
+stopped, and its data wasn't touched.
+
+**Do the new tests catch bugs?** I broke the app on purpose, then reverted:
+
+| What I broke | Result |
+|---|---|
+| No refetch of filtered lists, history not reloaded, delete stays on the page, 404 not handled | `make test` exit 2: the 4 matching tests failed, 9 passed |
+| New jobs added to the top of every list, and no refetch | `make test` exit 2: only the sorting test failed, 12 passed |
+
+The new collation test was also run before the migration, and it failed as it should.
+
+**Behaviour checks that aren't committed** (21 passed in the end): rollback in a filtered view, overlapping
+status changes, scroll position after going back at 1280px and 375px, toast timing and reduced motion,
+keyboard, touch, odd job IDs, and no sideways scrolling from 320px to 1280px.
+
+**1,000,000 jobs again,** because of the new collation. Seeding took 51 s. Index sizes and rows read per list
+page didn't change.
+
+| Median, through nginx | Phase 4 | Now |
+|---|---|---|
+| Sort by name: first page / from row 500,000 | 1.0 / 1.2 ms | 1.0 / 1.3 ms |
+| Search: common word / no match | 62 / 400 ms | 85 / 428 ms |
+| One job's status history | – | 0.9 ms |
+
+- **Search really is slower.** I ran the same scan with both collations in turn: 219 ms against 125 ms for a
+  million rows. So the collation costs about 90 ms. The trigram index still works with it (no match: 0.6 ms).
+- **One status change in a filtered view, after scrolling 1,000 jobs,** sent one PATCH and reloaded 21 pages
+  (44 kB) in about 0.3 s.
+- **Scrolling 5,000 jobs:** at most 29 rows in the DOM, longest frame 50 ms, memory 4.3 → 7.2 MB.
+
+### Errors, redos and corrections
+
+1. **Going back on a phone landed on the wrong jobs.** Rows are about 78px tall there, but the list first
+   assumes 64px, so the saved scroll position pointed elsewhere. My own check at 375px caught it. The list now
+   remembers its row heights.
+2. **Layout problems, found by looking at the screenshots.** At 375px: dates wrapped, the sort menu hung off
+   its button, and toasts were off-centre. At any width: the timeline line started too low, and long names
+   squeezed "Delete this job?" onto three lines. All fixed, and the screenshots retaken.
+3. **Some of my check scripts were wrong, not the app.** One ignored the space reserved for the scrollbar. One
+   looked for a row that wasn't rendered. One photographed a seeded job instead of the demo job.
+4. **The same shell mistake as in Phase 3:** zsh doesn't split a variable into separate words, so my Docker
+   command wasn't found.
+
+### Decisions for you to review
+
+- **Deletes don't trigger a refetch, even in filtered views.** Your rule says to refetch there, but removing a
+  row is always right. This was in the plan.
+- **Lists count as fresh for 30 seconds.** Going back is instant, but a change made by someone else can take
+  that long to show.
+- **Migration `0002` runs on your next `make up`.** It rebuilds the name index and locks the jobs table while
+  it does. I haven't timed it on a large table.
+- **The JavaScript grew from 128 to 164 kB gzipped,** 32 kB of it from React Router. Vite now warns that the
+  file is over 500 kB before compression. Loading the details page separately would help a little, but I left
+  it.
+
+### Left unverified
+
+- **A focus race.** After you pick a status, the menu library moves focus back to the pill about 15 ms later. A
+  script that starts typing elsewhere before that can lose its focus. People aren't that fast, and the menu
+  code is the same as in Phase 2, so I left it.
+- **One odd run I can't fully explain.** In a loop of 25 scripted runs, one showed 2 toasts instead of 3. I
+  think it was the same race, but I didn't confirm it. A later loop of 40 runs had no failures.
+- **Real phones, screen readers and other browsers.** Everything ran in Chromium.
+- **Unknown URLs return HTTP 200.** The 404 page is drawn by the app, not sent by nginx.
+- **Very long histories.** The history endpoint returns every entry, without pages.
+- **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
+
+### My notes
+
+_(yours)_
