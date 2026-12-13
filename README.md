@@ -75,9 +75,10 @@ million status entries. The scripts and instructions are in [`perf/`](perf/READM
 - **The first download is split.** React and the router are a file of their own (318 kB, 100 kB gzipped), which
   browsers can keep across releases, and the app is another (254 kB, 80 kB gzipped). The job page and the 404
   page load when first needed, and the list fetches the job page while the browser is idle. Every file is under
-  Vite's 500 kB warning, with the limit unchanged. Before this, one file held everything: 558 kB (175 kB
-  gzipped) once search, toasts and the delete dialog were added. Most of the gain is from the split: the two
-  lazy pages are only 4.5 kB.
+  Vite's 500 kB warning, with the limit unchanged. Before this, one file held everything: 516 kB (164 kB
+  gzipped) before this round, and 558 kB (175 kB) once toasts, the dialog and the header's create were added,
+  before search. All the files together are now about 577 kB, so the split moves code rather than removing
+  it. The two lazy pages are only 4.5 kB.
 
 ### Measured with 1,000,000 jobs
 

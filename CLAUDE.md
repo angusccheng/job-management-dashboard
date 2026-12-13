@@ -352,8 +352,8 @@ filter. The tests assert this with `assertNumQueries(1)`.
     text, then `aria-busy="false"`, then check the text again. In a filtered view the row may leave
     once it is saved, so wait for the toast instead.
   - After a status is chosen, Radix moves focus back to the pill about 15 ms later. `RadioMenu` skips
-    that if focus has already moved somewhere else (the cause of a toast missing in 1 run in 25 in
-    Phase 5a). Keys sent right after a menu opens can still be lost: wait for the focused item
+    that if focus has already moved somewhere else (the likely cause of a toast missing in 1 run in 25
+    in Phase 5a). Keys sent right after a menu opens can still be lost: wait for the focused item
     before the next key.
 - Local hot-reload dev (optional, needs Node on the host): `make dev-backend` starts db and
   backend with port 8000 published, then `cd frontend && npm run dev`. `vite.config.ts` proxies

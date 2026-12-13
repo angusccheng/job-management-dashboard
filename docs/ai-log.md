@@ -1035,8 +1035,9 @@ and the bundle-size warning without raising the limit.
 ### What was done
 
 - **The focus race, fixed first.** After you pick a status, Radix focuses the pill again about 15 ms later. A
-  script that had already moved focus elsewhere lost it, which is how the third job in the 1-in-25 run of Phase
-  5a was never created. `RadioMenu` now leaves focus alone if it has moved on.
+  script that had already moved focus elsewhere lost it. That is the likely reason the third job in the
+  1-in-25 run of Phase 5a was never created: a forced-timing script reproduces it every time. `RadioMenu` now
+  leaves focus alone if it has moved on.
 - **A sticky header** on every page, with a search button and a + button. One of them is open at a time.
   - **Create:** + opens a field; Enter or + creates; the field stays open for the next name, and closes with
     Escape or a click elsewhere only when empty. Same validation and server errors as before. The empty list
@@ -1069,14 +1070,15 @@ the whole time, untouched; there are no new migrations for it.
 
 **Bundle sizes** (minified / gzipped):
 
-| | One file before this phase | After adding the 3 dependencies | Now |
+| | One file before this phase | One file after toasts, dialog and create, before search | Now |
 |---|---|---|---|
 | App | 516 / 164 kB | 558 / 175 kB | 254 / 80 kB |
 | React and the router | (in the app) | (in the app) | 318 / 100 kB |
 | Job page, 404 page | (in the app) | (in the app) | 4.1 / 1.7 kB, 0.4 kB |
 
-No more size warning, and the 500 kB limit is unchanged. Most of that comes from the split, not the lazy
-pages: they are only 4.5 kB.
+No more size warning, and the 500 kB limit is unchanged. The split moves code rather than removing it: all
+the files together are about 577 kB, more than the 558 kB measured before search was added. The lazy pages
+are only 4.5 kB. I didn't record the one-file size with search in it.
 
 **Do the new tests catch bugs?** I broke each behaviour on purpose, rebuilt, and ran the tests, then restored
 the file. Every one was caught:
@@ -1143,6 +1145,8 @@ puts the job at the top of the list. Screenshots at 1280px and 375px of every ne
 
 ### Left unverified
 
+- **The original 1-in-25 loop wasn't repeated** with the fix in place. The forced-timing reproduction fails
+  without the fix and passes with it, and the suite passed 5 times and `make test` twice.
 - **⌘K on a Mac.** The tests run Chromium on Linux, so only Ctrl K was tested. The Mac branch is one line.
 - **Real screen readers.** I checked the live regions in the DOM: one per toast, and the search's count.
   How each reader announces cmdk's combobox, I didn't hear.
