@@ -1428,6 +1428,46 @@ which is already compressed (`Content-Encoding: gzip` on the bundle).
 - **Whether scrolling got slower since Phase 5a.** The longest frame varies too much between runs in
   headless Chromium without a GPU (33 to 133 ms) to tell. More runs, or a real browser with a GPU, would.
 
+### Clean-room and amd64 checks (2026-12-13, after `ee76a44`, no code changed)
+
+**Goal:** `make test` on a machine like the evaluator's, with no warm cache, and the E2E suite on
+linux/amd64. Both ran in a fresh `docker:dind` container, one after the other, each deleted with its
+volume before the next started. Only the committed files went in (`git archive HEAD`, 151 files, so not
+the uncommitted prompt-log changes), plus `apk add make bash`. The dind is Docker 29.10.2 and
+Compose v5.8.1 on Alpine 3.25. It has no `node`, `python3`, `psql`, `jq` or `curl`. It had 0 images
+and 0 build cache before the run.
+
+- **Clean room, first run:** exit 0, `25 passed (15.1s)`, **107 s** in all. That splits into building
+  73 s (pulling four base images, `npm ci` twice, `pip install`, apt, the Chrome download, and 17 s to
+  export the 3 GB E2E image), starting the stack 18 s (including the `postgres` pull) and the tests 16 s.
+  The build log has no `CACHED` step. This closes the caveat above: the earlier fresh-clone runs had a
+  warm build cache.
+- **Clean room, second run** (same daemon, `make test` twice in a row): exit 0, `25 passed (14.9s)`,
+  29 s. After each run the daemon held no containers, volumes or test network, only the built images.
+- **linux/amd64:** `DOCKER_DEFAULT_PLATFORM=linux/amd64 make pull` (26 s), then
+  `DOCKER_DEFAULT_PLATFORM=linux/amd64 make test`: exit 0, `25 passed (54.3s)`, 123 s (build 49 s,
+  start 13 s, tests 61 s). Proof that it ran on amd64:
+  - the daemon held only the amd64 variants of the base images
+  - all three built images and `postgres` inspect as `linux/amd64`, and the backend, E2E and
+    `postgres` containers print `x86_64` for `uname -m`
+  - Playwright downloaded the `linux64` Chrome build, not `linux-arm64`
+  - `npm ci` and the Vite build worked, so the lockfiles have the x64 native packages
+- **The emulator was Rosetta, not QEMU.** Docker Desktop registers both for x86-64; inside an amd64
+  container `/proc/self/maps` shows `/run/rosetta/rosetta`. The suite took about 3.6 times as long. The
+  slowest test (a failed search and Retry) took 3.4 s, against 1.9 s natively, well inside the 10 s
+  `expect` timeout. No test failed.
+- **Cleanup:** both dind containers, their volumes and the `docker:dind` image were removed. The host's
+  containers, volumes, networks and images (by platform) matched a listing taken before the checks.
+  (The amd64 variants of the five base images on the host were there before; an earlier check had
+  pulled them.) The host's build cache was unchanged (348 entries, 9.863 GB). The main `jobdash`
+  stack and its data weren't touched.
+
+**Limits:** this ran on the same Mac and network as before. Chrome came down in about 9 s, so a slower
+connection mostly makes the build step longer (`STARTUP_TIMEOUT` doesn't cover it). The dind runs in
+Docker Desktop's Linux VM, not on bare Linux. amd64 was emulated with Rosetta, not real x86 hardware or
+QEMU, which is slower. Only Compose v5.8.1 was tried. The tests passed, so the `docker cp` of results on
+failure still hasn't run on Linux.
+
 ### My notes
 
 _(yours)_
