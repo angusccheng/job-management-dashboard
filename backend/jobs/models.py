@@ -18,7 +18,9 @@ class Job(models.Model):
     truth; only `jobs.services` writes either of them, inside one transaction.
     """
 
-    name = models.CharField(max_length=255)
+    # The default collation of postgres:*-alpine compares bytes, which puts "Zebra" before
+    # "apple". This one, the language-neutral ICU collation, sorts the way people expect.
+    name = models.CharField(max_length=255, db_collation="und-x-icu")
     # No single-column db_index here: the composite indexes below lead with these columns.
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

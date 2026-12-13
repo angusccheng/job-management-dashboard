@@ -344,6 +344,21 @@ class PaginationApiTests(APITestCase):
 
         self.assertEqual(names, ["apple", "banana", "cherry"])
 
+    def test_name_ordering_ignores_case_across_pages(self) -> None:
+        names = ["Zebra", "apple", "cherry", "Banana", "Apple", "apple", "banana"]
+        make_jobs(names)
+        by_id = dict(Job.objects.values_list("id", "name"))
+
+        for ordering in ("name", "-name"):
+            with self.subTest(ordering=ordering):
+                pages = self.walk_forward(page_size=2, ordering=ordering)
+
+                self.assert_pages(pages, self.expected_ids(ordering, f"{ordering[:-4]}id"), page_size=2)
+                found = [by_id[job_id].lower() for page in pages for job_id in page]
+                self.assertEqual(
+                    found, sorted((n.lower() for n in names), reverse=ordering == "-name")
+                )
+
     def test_page_size_default_and_cap(self) -> None:
         Job.objects.bulk_create(Job(name=f"bulk {i}") for i in range(201))
 
