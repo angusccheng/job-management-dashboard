@@ -17,7 +17,12 @@ interface DeleteJobButtonProps {
  * The trash button, and the dialog that asks before deleting. Focus starts on Cancel, so pressing
  * Enter twice can't delete a job; Escape cancels, and focus goes back to the trash button.
  */
-export function DeleteJobButton({ jobName, isBlocked, isDeleting, onConfirm }: DeleteJobButtonProps) {
+export function DeleteJobButton({
+  jobName,
+  isBlocked,
+  isDeleting,
+  onConfirm,
+}: DeleteJobButtonProps) {
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger asChild>

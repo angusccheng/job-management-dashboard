@@ -100,7 +100,8 @@ export function toast(page: Page, message: string): Locator {
  */
 export function liveRegionsWith(page: Page, text: string): Promise<number> {
   return page.evaluate((text) => {
-    const selector = '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
+    const selector =
+      '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
     const regions = [...document.querySelectorAll(selector)];
     // Nested regions would be counted twice, so count the outermost ones.
     return regions.filter(

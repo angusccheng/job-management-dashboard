@@ -76,8 +76,8 @@ export function HeaderSearch() {
 
   const close = useCallback(() => setOpenAction(null), [setOpenAction]);
 
-  // Focus moves into the field when it opens. When it closes, the field is gone: if focus was in it,
-  // it goes back to the button. A new page moves it on from there (see AppLayout).
+  // Focus moves into the field when it opens. When it closes, the field is gone: if focus was in
+  // it, it goes back to the button. A new page moves it on from there (see AppLayout).
   useEffect(() => {
     const opened = isOpen && !wasOpen.current;
     const closed = !isOpen && wasOpen.current;
@@ -88,8 +88,8 @@ export function HeaderSearch() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      const isSlash =
-        event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target);
+      const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+      const isSlash = event.key === "/" && !hasModifier && !isTyping(event.target);
       if (!isSlash && !isSearchShortcut(event)) return;
       // A dialog or a menu has the keyboard: its keys are its own.
       if (document.querySelector('[role="alertdialog"], [role="dialog"], [role="menu"]')) return;
@@ -224,9 +224,13 @@ export function HeaderSearch() {
 }
 
 /** What the panel says above the results. With results, it only tells screen readers the count. */
-function searchStatus(search: ReturnType<typeof useJobSearch>): { text: string; isVisible: boolean } {
+function searchStatus(search: ReturnType<typeof useJobSearch>): {
+  text: string;
+  isVisible: boolean;
+} {
   if (!search.isLongEnough) {
-    return { text: `Type at least ${SEARCH_MIN_LENGTH} characters to search job names.`, isVisible: true };
+    const text = `Type at least ${SEARCH_MIN_LENGTH} characters to search job names.`;
+    return { text, isVisible: true };
   }
   if (search.error) {
     return { text: `Couldn't search. ${search.error.message}`, isVisible: true };

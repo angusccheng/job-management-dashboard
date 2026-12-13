@@ -19,7 +19,13 @@ export function showToast(action: string, jobName: string): void {
   });
 }
 
-function ToastCard({ id, action, jobName }: { id: string | number; action: string; jobName: string }) {
+interface ToastCardProps {
+  id: string | number;
+  action: string;
+  jobName: string;
+}
+
+function ToastCard({ id, action, jobName }: ToastCardProps) {
   return (
     <div className={styles.toast}>
       <Check className={styles.icon} size={18} aria-hidden="true" />
