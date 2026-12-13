@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { CrashPage } from "./pages/CrashPage.tsx";
+import { JobDetailPage } from "./pages/JobDetailPage.tsx";
 import { JobsPage } from "./pages/JobsPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
 
@@ -14,6 +15,7 @@ export const router = createBrowserRouter([
         errorElement: <CrashPage />,
         children: [
           { index: true, element: <JobsPage /> },
+          { path: "jobs/:id", element: <JobDetailPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
       },

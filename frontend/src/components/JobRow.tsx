@@ -1,15 +1,18 @@
 import { Trash2 } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo } from "react";
+import { Link, useLocation } from "react-router";
+import { useConfirmStep } from "../hooks/useConfirmStep.ts";
 import { useDeleteJob } from "../hooks/useDeleteJob.ts";
 import { useRowMutation } from "../hooks/useRowMutation.ts";
 import { useUpdateJobStatus } from "../hooks/useUpdateJobStatus.ts";
 import type { Job } from "../types/job.ts";
+import { listLinkState } from "../utils/listLink.ts";
 import { DeleteConfirm } from "./DeleteConfirm.tsx";
 import { IconButton } from "./IconButton.tsx";
 import styles from "./JobRow.module.css";
-import { RelativeTime } from "./RelativeTime.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";
 import { StatusMenu } from "./StatusMenu.tsx";
+import { RelativeTime } from "./Time.tsx";
 
 interface JobRowProps {
   job: Job;
@@ -22,24 +25,20 @@ export const JobRow = memo(function JobRow({ job, now }: JobRowProps) {
   const deleteJob = useDeleteJob(job);
   const { isPending, isDeleting, errorMessage } = useRowMutation(job.id);
 
-  const [isConfirming, setIsConfirming] = useState(false);
-  const wasConfirming = useRef(false);
-  const deleteRef = useRef<HTMLButtonElement>(null);
-
-  // The focused button disappears when the confirm step closes, so hand focus back to delete.
-  useEffect(() => {
-    if (wasConfirming.current && !isConfirming) {
-      deleteRef.current?.focus();
-    }
-    wasConfirming.current = isConfirming;
-  }, [isConfirming]);
+  const { isConfirming, setIsConfirming, deleteRef } = useConfirmStep();
+  const location = useLocation();
 
   return (
     <div className={styles.row} data-confirming={isConfirming || undefined}>
       <StatusIcon status={job.current_status} />
-      <span className={styles.name} title={job.name}>
+      <Link
+        to={`/jobs/${job.id}`}
+        state={listLinkState(location)}
+        className={styles.name}
+        title={job.name}
+      >
         {job.name}
-      </span>
+      </Link>
       {isConfirming ? (
         <div className={styles.confirm}>
           <DeleteConfirm

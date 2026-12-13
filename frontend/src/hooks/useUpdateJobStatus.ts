@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateJobStatus } from "../api/jobs.ts";
 import { type Job, STATUS_LABELS, type StatusType } from "../types/job.ts";
-import { editJobLists, jobsKeys, patchJob, refetchOtherLists } from "./jobsCache.ts";
+import { editJob, jobsKeys, refetchOtherLists } from "./jobsCache.ts";
 import { useToast } from "./useToast.ts";
 
 /**
@@ -15,7 +15,7 @@ export function useUpdateJobStatus(job: Job) {
   const showToast = useToast();
 
   function write(changes: Partial<Job>): Promise<void> {
-    return editJobLists(queryClient, (data) => patchJob(data, job.id, changes));
+    return editJob(queryClient, job.id, changes);
   }
 
   return useMutation({
@@ -35,6 +35,9 @@ export function useUpdateJobStatus(job: Job) {
       context && write({ current_status: context.previousStatus }),
     // After a failure too: onMutate may have cancelled the refetch of an earlier change.
     onSettled: () => {
+      // The history has a new entry. If the change failed, the job itself may be gone.
+      void queryClient.invalidateQueries({ queryKey: jobsKeys.job(job.id) });
+
       // While another change is being saved, a refetch would show that job's old status again.
       // The last change to finish refetches for all of them. This one still counts as running.
       const running = queryClient.isMutating({

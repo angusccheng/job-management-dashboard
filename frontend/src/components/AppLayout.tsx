@@ -2,6 +2,7 @@ import { Cpu } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { APP_NAME } from "../hooks/usePageTitle.ts";
+import { scrollKey } from "../utils/listLink.ts";
 import styles from "./AppLayout.module.css";
 import { ToastProvider } from "./ToastProvider.tsx";
 
@@ -40,7 +41,7 @@ export function AppLayout() {
       <main ref={mainRef} className={styles.main} tabIndex={-1}>
         <Outlet />
       </main>
-      <ScrollRestoration />
+      <ScrollRestoration getKey={scrollKey} />
     </ToastProvider>
   );
 }

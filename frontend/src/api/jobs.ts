@@ -1,4 +1,10 @@
-import type { Job, JobListParams, JobsPage, StatusType } from "../types/job.ts";
+import type {
+  Job,
+  JobListParams,
+  JobsPage,
+  JobStatusEntry,
+  StatusType,
+} from "../types/job.ts";
 import { listSearch } from "../utils/listParams.ts";
 import { request } from "./client.ts";
 
@@ -11,6 +17,15 @@ export function jobsListUrl(params: JobListParams): string {
 
 export function fetchJobsPage(url: string, signal: AbortSignal): Promise<JobsPage> {
   return request<JobsPage>(url, { signal });
+}
+
+export function fetchJob(id: number, signal: AbortSignal): Promise<Job> {
+  return request<Job>(`${JOBS_URL}${id}/`, { signal });
+}
+
+/** The job's status history, newest first. */
+export function fetchJobStatuses(id: number, signal: AbortSignal): Promise<JobStatusEntry[]> {
+  return request<JobStatusEntry[]>(`${JOBS_URL}${id}/statuses/`, { signal });
 }
 
 export function createJob(name: string): Promise<Job> {

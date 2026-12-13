@@ -5,7 +5,11 @@ export const jobsKeys = {
   /** Prefix shared by every job list, whatever its filter or ordering. */
   lists: () => ["jobs", "list"] as const,
   list: (params: JobListParams) => [...jobsKeys.lists(), params] as const,
-  /** Prefix shared by every mutation of one row. */
+  /** Prefix shared by everything loaded for one job's own page. */
+  job: (jobId: number) => ["jobs", "job", jobId] as const,
+  detail: (jobId: number) => [...jobsKeys.job(jobId), "detail"] as const,
+  statuses: (jobId: number) => [...jobsKeys.job(jobId), "statuses"] as const,
+  /** Prefix shared by every mutation of one job. */
   row: (jobId: number) => ["jobs", "row", jobId] as const,
 };
 
@@ -60,6 +64,26 @@ export function refetchOtherLists(queryClient: QueryClient): void {
   });
 }
 
+/** Changes one job wherever it is cached: in every list, and for its own page. */
+export async function editJob(
+  queryClient: QueryClient,
+  id: number,
+  changes: Partial<Job>,
+): Promise<void> {
+  await queryClient.cancelQueries({ queryKey: jobsKeys.job(id) });
+  queryClient.setQueryData<Job>(jobsKeys.detail(id), (job) => job && { ...job, ...changes });
+  await editJobLists(queryClient, (data) => patchJob(data, id, changes));
+}
+
+/** The job as the lists know it, if any of them has loaded it. */
+export function findLoadedJob(queryClient: QueryClient, id: number): Job | undefined {
+  for (const [, data] of queryClient.getQueriesData<JobsData>({ queryKey: jobsKeys.lists() })) {
+    const job = data?.pages.flatMap((page) => page.results).find((item) => item.id === id);
+    if (job) return job;
+  }
+  return undefined;
+}
+
 function mapPages(data: JobsData, edit: (jobs: Job[], pageIndex: number) => Job[]): JobsData {
   return {
     ...data,
@@ -67,7 +91,7 @@ function mapPages(data: JobsData, edit: (jobs: Job[], pageIndex: number) => Job[
   };
 }
 
-export function patchJob(data: JobsData, id: number, changes: Partial<Job>): JobsData {
+function patchJob(data: JobsData, id: number, changes: Partial<Job>): JobsData {
   return mapPages(data, (jobs) =>
     jobs.map((job) => (job.id === id ? { ...job, ...changes } : job)),
   );

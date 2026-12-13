@@ -20,11 +20,21 @@
   background: var(--color-danger-bg);
 }
 
+/* Only as wide as the text, so that a click next to it doesn't open the job. */
 .name {
+  justify-self: start;
+  max-width: 100%;
   overflow: hidden;
+  border-radius: var(--radius);
   font-weight: 500;
+  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.name:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .time {

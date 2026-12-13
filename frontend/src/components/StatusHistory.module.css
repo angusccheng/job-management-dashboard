@@ -1,0 +1,51 @@
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+/* The line from one icon to the next. */
+.entry:not(:last-child)::before {
+  position: absolute;
+  top: calc(50% + 0.8125rem);
+  left: calc(0.5625rem - 0.5px);
+  width: 1px;
+  height: calc(100% - 1.625rem);
+  background: var(--color-border-input);
+  opacity: 0.5;
+  content: "";
+}
+
+/* Only the current status can still be running. */
+.entry:not(:first-child) svg {
+  animation: none;
+}
+
+.entry strong {
+  font-weight: 600;
+}
+
+.timestamp {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 40rem) {
+  .entry {
+    grid-template-columns: 1.125rem minmax(0, 1fr);
+  }
+
+  .timestamp {
+    grid-column: 2;
+  }
+}

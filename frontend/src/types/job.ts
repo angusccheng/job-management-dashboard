@@ -11,6 +11,9 @@ export const STATUS_LABELS: Record<StatusType, string> = {
   CANCELLED: "Cancelled",
 };
 
+/** Statuses a job can wait or work in. The others mean it has ended. */
+export const ACTIVE_STATUSES: readonly StatusType[] = ["PENDING", "RUNNING"];
+
 export const JOB_NAME_MAX_LENGTH = 255;
 
 /** Orderings the list endpoint accepts (CLAUDE.md §7). */
@@ -37,6 +40,14 @@ export interface Job {
   created_at: string;
   /** ISO-8601, UTC */
   updated_at: string;
+}
+
+/** One entry of a job's status history. */
+export interface JobStatusEntry {
+  id: number;
+  status_type: StatusType;
+  /** ISO-8601, UTC */
+  timestamp: string;
 }
 
 /** One page of the list. `next` and `previous` are relative URLs, to be fetched as they are. */
