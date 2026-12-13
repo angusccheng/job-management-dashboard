@@ -929,6 +929,9 @@ titles and 404 pages, in the Phase 2 design language.
 | Suite 5 times in a row on one stack | 13 passed each time (5.2 to 5.8 s) |
 | `make test`, twice | exit 0 both times, 13 passed (5.2 s and 5.3 s) |
 
+**On amd64:** the new collation needs a Postgres built with ICU. The amd64 `postgres:17-alpine` image has it
+and sorted a test table correctly (emulated). I didn't run the whole stack on amd64 again.
+
 After that, no containers, volumes or networks from the test stacks were left. Your main stack stayed
 stopped, and its data wasn't touched.
 
@@ -954,8 +957,16 @@ page didn't change.
 | Search: common word / no match | 62 / 400 ms | 85 / 428 ms |
 | One job's status history | – | 0.9 ms |
 
-- **Search really is slower.** I ran the same scan with both collations in turn: 219 ms against 125 ms for a
-  million rows. So the collation costs about 90 ms. The trigram index still works with it (no match: 0.6 ms).
+- **Search really is slower.** Separate runs vary too much to show by how much, so I also ran the
+  app's own queries with both collations in turn, on the same data (database time):
+
+  | Search | Old collation | New collation |
+  |---|---|---|
+  | Common word | 62 ms | 98 ms |
+  | A few matches | 195 ms | 245 ms |
+  | No match | 369 ms | 462 ms |
+
+  The trigram index still works with the new collation (no match: 0.6 ms).
 - **One status change in a filtered view, after scrolling 1,000 jobs,** sent one PATCH and reloaded 21 pages
   (44 kB) in about 0.3 s.
 - **Scrolling 5,000 jobs:** at most 29 rows in the DOM, longest frame 50 ms, memory 4.3 → 7.2 MB.
@@ -970,7 +981,10 @@ page didn't change.
    squeezed "Delete this job?" onto three lines. All fixed, and the screenshots retaken.
 3. **Some of my check scripts were wrong, not the app.** One ignored the space reserved for the scrollbar. One
    looked for a row that wasn't rendered. One photographed a seeded job instead of the demo job.
-4. **The same shell mistake as in Phase 3:** zsh doesn't split a variable into separate words, so my Docker
+4. **My first figure for the search slowdown was wrong.** I timed a simplified query and wrote "about 90 ms"
+   for every search. A review before finishing noticed that it didn't match the table above, so I measured the
+   real queries.
+5. **The same shell mistake as in Phase 3:** zsh doesn't split a variable into separate words, so my Docker
    command wasn't found.
 
 ### Decisions for you to review

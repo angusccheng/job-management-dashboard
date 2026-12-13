@@ -155,8 +155,8 @@ filter, and `ordering=name`/`-name`. Postgres can scan each one in either direct
 
 **Names sort by language rules.** `postgres:17-alpine` sorts by byte value by default, which puts
 "Zebra" before "apple" and "é" after "z". The ICU collation on `Job.name` (migration `0002`) fixes
-that. It is deterministic, so equality and the name cursor still work. The cost: search scans
-take about 90 ms longer per million rows.
+that. It is deterministic, so equality and the name cursor still work. The cost: searching a
+million jobs takes 36 to 94 ms longer.
 
 **No single-column indexes** on `created_at`, `current_status` or `JobStatus.job`
 (`db_index=False`). The composite indexes already lead with those columns, so separate indexes

@@ -104,7 +104,8 @@ frame of 50 ms. Memory grew from 4.3 to 7.2 MB. Changing a status with all 5,000
   only slow query. The UI doesn't use it yet.
 - **Sorting names properly made search slower.** By default, this Postgres image sorts by byte value: "Zebra"
   before "apple", and "é" after "z". The name column now uses language rules (an ICU collation). Sorting is as
-  fast as before, but comparing upper-cased names takes about 90 ms longer per million rows.
+  fast as before. Search became slower: on the same data, a common word took 98 ms instead of 62 ms, and a
+  search with no match 462 ms instead of 369 ms (database time).
 - **A change in a filtered or sorted view reloads every page loaded so far.** After scrolling past 1,000 jobs,
   one status change reloaded 21 pages (44 kB) in about 0.3 s. The new status still shows at once. On a slow
   network, the row would take longer to leave the view.
