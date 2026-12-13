@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#0b5fd8"/>
-  <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="9" y="9" width="14" height="14" rx="2"/>
-    <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4"/>
+  <style>@media (prefers-color-scheme: dark) { .tile { stroke: #ffffff59; } }</style>
+  <rect class="tile" x="0.5" y="0.5" width="31" height="31" rx="7" fill="#1a1c1f" stroke="none"/>
+  <!-- lucide "layers" (lucide-react 1.90.0), scaled into the tile -->
+  <g transform="translate(5 5) scale(0.9167)" fill="none" stroke="#fff" stroke-width="2.5"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/>
+    <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/>
+    <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>
   </g>
-  <rect x="13.5" y="13.5" width="5" height="5" rx="1" fill="#fff"/>
 </svg>

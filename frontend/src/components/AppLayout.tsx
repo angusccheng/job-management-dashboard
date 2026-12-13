@@ -1,4 +1,4 @@
-import { Cpu } from "lucide-react";
+import { Layers } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { type HeaderAction, HeaderActionsContext } from "../hooks/useHeaderActions.ts";
@@ -49,7 +49,7 @@ export function AppLayout() {
           <div className={styles.bar}>
             <Title className={styles.title}>
               <Link to="/" className={styles.home}>
-                <Cpu className={styles.titleIcon} size={20} aria-hidden="true" />
+                <Layers className={styles.titleIcon} size={20} aria-hidden="true" />
                 <span className={styles.titleText}>{APP_NAME}</span>
               </Link>
             </Title>
