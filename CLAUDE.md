@@ -82,26 +82,31 @@ CSS custom properties.
 │   ├── config/               # Django project: settings.py, urls.py, wsgi.py
 │   └── jobs/                 # the single Django app
 │       ├── models.py         # Job, JobStatus, StatusType
-│       ├── services.py       # create_job(), set_job_status(): all writes go through here
+│       ├── services.py       # create_job(), set_job_status(), update_job(), delete_job():
+│       │                     # all writes go through here
 │       ├── serializers.py
 │       ├── views.py          # JobViewSet + health view
 │       ├── filters.py, pagination.py, urls.py
 │       ├── management/commands/seed_jobs.py   # bulk seed for perf demo
-│       └── tests/            # test_models.py, test_api.py, test_services.py
+│       └── tests/            # test_models.py, test_api.py, test_services.py, test_health.py,
+│                             # test_seed.py (+ helpers.py)
 ├── frontend/
 │   ├── Dockerfile, nginx.conf, package.json, vite.config.ts, tsconfig*.json
 │   └── src/
-│       ├── api/              # client.ts (typed fetch + ApiError), jobs.ts
+│       ├── api/              # client.ts (typed fetch + ApiError), jobs.ts, queryClient.ts
 │       ├── types/            # job.ts (Job, StatusType, JOB_STATUSES as const)
 │       ├── router.tsx        # routes: /, /jobs/:id and * (404), the last two loaded on demand
 │       ├── hooks/            # useJobs, useJob, useCreateJob, useUpdateJobStatus, useDeleteJob,
 │       │                     # jobsCache.ts (the cache rule, section 9), useJobSearch,
 │       │                     # useAnnounceLoading, ...
 │       ├── components/       # AppLayout, HeaderSearch, JobsToolbar, CreateJobRow, JobList, JobRow,
-│       │                     # StatusMenu, RadioMenu, StatusHistory, DeleteJobButton, Toast, Notice, ...
+│       │                     # StatusMenu, RadioMenu, StatusHistory, DeleteJobButton, Toast, Notice,
+│       │                     # Spinner, ...
 │       ├── pages/            # JobsPage, JobDetailPage, NotFoundPage, CrashPage, lazyPages.ts
 │       ├── utils/            # listParams.ts, listLink.ts, time.ts, pointerInput.ts
-│       └── styles/           # tokens.css (CSS variables), global.css
+│       ├── styles/           # tokens.css (CSS variables), global.css,
+│       │                     # input.module.css (text fields)
+│       └── **/*.test.ts(x)   # Vitest unit tests, next to what they test (`make test-frontend`)
 └── e2e/
     ├── Dockerfile, package.json, playwright.config.ts
     └── tests/                # jobs.spec.ts, list-views.spec.ts, job-detail.spec.ts, search.spec.ts
@@ -179,6 +184,9 @@ history. `Job.current_status` is a cache of the latest value, kept in sync **onl
     `update_fields=["current_status", "updated_at"]`, which bumps `updated_at`.
 - `update_job(job, *, name=None, status_type=None)`: the PATCH path. It renames the job and/or
   calls `set_job_status`, in one locked transaction.
+- `delete_job(job)`: locks the row, then deletes it. Without the lock, a delete that overlaps a
+  status change fails at commit: the new status row still points at the job (Django's foreign
+  keys are deferred), and the client gets a 500. A test reproduces that overlap.
 - `seed_jobs` is the one exception. For speed it writes with `bulk_create`, but it must keep the
   same invariant, and its test checks that.
 
@@ -234,9 +242,10 @@ ordering as well as paging, because a cursor only makes sense for the ordering i
 - **Cost:** no `COUNT(*)`, constant cost on deep pages, and stable when rows are inserted
   concurrently.
 - **Response:** `{"next": url|null, "previous": url|null, "results": [...]}`.
-  - `next` and `previous` are **relative** URLs (`/api/jobs/?cursor=…`). nginx forwards `Host`
-    without the port, so absolute URLs would be wrong. Clients should use the links exactly as
-    given.
+  - `next` and `previous` are **relative** URLs (`/api/jobs/?cursor=…`). nginx doesn't forward
+    the browser's `Host`, so the app works at any address without touching `ALLOWED_HOSTS`, and
+    Django sees the host as `backend:8000`. Absolute URLs would point there. Clients should use
+    the links exactly as given.
   - `previous` is null on the first page and present on any page reached through a cursor
     (the same approximation as DRF).
 - **Never** fall back to offset pagination.
@@ -311,11 +320,11 @@ filter. The tests assert this with `assertNumQueries(1)`.
   "/" when not typing opens the results; not while a dialog or menu is open. From 3 characters and
   a 200 ms pause it asks `/api/jobs/?search=…&page_size=10` (newest first) and says when there are
   more. Arrows and Enter or a click open the job. Escape clears, then closes the results; focus
-  stays in the bar, where typing reopens them. A click elsewhere, or Tab out, closes them and
-  empties the bar. Enter does nothing while the results are for an earlier term (`data-stale` on
-  the list). cmdk settings: `shouldFilter={false}`, items valued by job id (names repeat),
-  `vimBindings={false}`. cmdk always renders `aria-expanded="true"`, so `HeaderSearch` sets it
-  itself. Home and End move the cursor. Opening a job from search keeps the way back to the list.
+  stays in the bar, where typing reopens them. A press elsewhere (on pointer down), or Tab out,
+  closes them and empties the bar. Enter does nothing while the results are for an earlier term
+  (`data-stale` on the list). cmdk settings: `shouldFilter={false}`, items valued by job id
+  (names repeat), `vimBindings={false}`. cmdk always renders `aria-expanded="true"`, so
+  `HeaderSearch` sets it itself. Home and End move the cursor. Opening a job from search keeps the way back to the list.
 - **Create** (`CreateJobRow`, on the list page only): "New job" (outlined, after the sort menu)
   slides open a full-width row below the toolbar, a "Job name" field and a Create button (300 ms
   ease-out, none under reduced motion). New job only opens it, or moves focus back into it; it
@@ -331,8 +340,9 @@ filter. The tests assert this with `assertNumQueries(1)`.
 - Form validation: the trimmed name is required, max 255. Show an inline error with
   `aria-describedby`. Ignore submits while the request is pending. Clear the field on success.
   Map server 400 field errors onto the field.
-- Error handling: a list load failure shows an `ErrorBanner` with a Retry button. A failed
-  mutation shows a message on the row or near the form. Use `role="alert"` / `aria-live`.
+- Error handling: a list load failure shows an `ErrorBanner` with a Retry button, which shows a
+  spinner and `aria-busy` while it retries. A failed mutation shows a message on the row or near
+  the form. Use `role="alert"` / `aria-live`.
 - Delete: the trash button (on each row and on the job's page) opens a Radix AlertDialog
   (`DeleteJobButton`), **not** `window.confirm`, which blocks automation. It reads "Delete {name}?
   This also deletes its status history." with Cancel and Delete. Focus starts on Cancel, so a
@@ -367,6 +377,12 @@ filter. The tests assert this with `assertNumQueries(1)`.
     that if focus has already moved somewhere else (the likely cause of a toast missing in 1 run in 25
     in Phase 5a). Keys sent right after a menu opens can still be lost: wait for the focused item
     before the next key.
+- Unit tests (Vitest, React Testing Library, jsdom) sit next to what they test as
+  `*.test.ts(x)`. `make test-frontend` runs them in the frontend's build image; they are not part
+  of `make test`. They are type-checked and linted with the app, and never imported by it, so they
+  stay out of the bundle. No jest-dom: assert with plain DOM properties. Import `describe`, `it`
+  and the rest from `vitest` (no globals), so call RTL's `cleanup` in `afterEach`. Component tests
+  start with `// @vitest-environment jsdom`.
 - Local hot-reload dev (optional, needs Node on the host): `make dev-backend` starts db and
   backend with port 8000 published, then `cd frontend && npm run dev`. `vite.config.ts` proxies
   `/api` → `http://localhost:8000`.
@@ -377,7 +393,13 @@ filter. The tests assert this with `assertNumQueries(1)`.
   lockfile. Chromium only. `baseURL` comes from `process.env.BASE_URL`, defaulting to
   `http://localhost:3000` for running against `make up`.
 - Config: `fullyParallel: false` (one shared DB), `retries: 0` (a flaky test is a bug to fix,
-  not to hide), `reporter: [["list"], ["html", { open: "never" }]]`, `trace: "retain-on-failure"`.
+  not to hide), `reporter: [["list"], ["html", { open: "never" }]]`, `trace: "retain-on-failure"`,
+  `expect: { timeout: 10_000 }` (headroom for a slow machine; the longest designed wait is ~1.2 s).
+- Wait for the page to be ready before keyboard shortcuts: `waitForJobList` (helpers) after
+  `goto`, because the global key listeners are added in an effect.
+- Click "elsewhere" by window position (`page.mouse.click`), not on `body`: with few jobs the body
+  is shorter than the window and the click lands on `<html>`. Run a new test alone on an empty
+  database once, so it can't depend on other tests' data.
 - Each test creates its own data with unique names (`E2E ${Date.now()}-${random}`) and never
   relies on what other tests did or on list position, except "newest first".
 - Use web-first assertions (`await expect(locator).toHaveText(...)`). **Never** use
@@ -388,7 +410,8 @@ filter. The tests assert this with `assertNumQueries(1)`.
      it persisted).
   3. Delete a job → it disappears, and stays gone after reload.
   4. Submitting an empty or whitespace name shows a validation error and sends no request.
-  5. API failure → an error message is shown (use `page.route` to return a 500).
+  5. API failure → an error message is shown (use `page.route` to return a 500). A failed create
+     shows a 400's message on the field and a 500's under it, and keeps the name.
   6. Filter by status → a job whose status changes leaves the view, with a toast. The filter
      survives a reload, and Back returns to the previous view.
   7. Sort by name → the order is right, survives a reload, and a new job goes to its place.
@@ -397,10 +420,13 @@ filter. The tests assert this with `assertNumQueries(1)`.
   9. Delete from a job's page → back on the list, with a toast.
   10. A missing job and an unknown URL → a 404 page with a way back.
   11. Search → by click, Ctrl K and "/"; arrows and Enter open a job (also one of two with the same
-      name); no results, an error with Retry, and Enter ignored while results are stale.
+      name); no results, an error with Retry (by click, and by Tab and Enter), and Enter ignored
+      while results are stale.
   12. Create: New job opens the row without submitting it (even on a double-click), a draft survives
       Escape, a search and a click elsewhere, an empty row closes on a click elsewhere without
       stealing that click, and the empty list's button opens the row.
+  13. The list loads its next pages through each page's `next` link (`page.route` cuts the first
+      page to two rows, so the suite never needs 50 jobs).
 - Check for flakiness with `make test && make test`.
 
 ## 11. How to work in this repo (Claude Code)
@@ -409,8 +435,8 @@ filter. The tests assert this with `assertNumQueries(1)`.
   risks, then implement.
 - Work in the phases in `docs/prompts.md`. Make small, focused commits using Conventional
   Commits (`feat(backend): ...`, `test(e2e): ...`). **Never `git push`.**
-- After each phase, run what applies (`make test`, `make test-backend`,
-  `npx tsc --noEmit` / `npm run lint` in containers or locally) and report the real output.
+- After each phase, run what applies (`make test`, `make test-backend`, `make test-frontend`,
+  `make lint`) and report the real output.
 - **AI log duty.** At the end of each phase, append a section to `docs/ai-log.md` with: the
   goal, what you did, **anything you got wrong or had to redo and how it was caught**,
   decisions that need the human's review, and anything left unverified. Be honest and
@@ -430,7 +456,8 @@ filter. The tests assert this with `assertNumQueries(1)`.
 - [ ] All core requirements: models, 4 endpoints, auto PENDING, status history rows, cascade
       delete, Postgres, list, create, update status, delete, error handling, client validation,
       dynamic UI, styling.
-- [ ] Backend unit tests pass (`make test-backend`). TypeScript compiles with no errors. Lint is clean.
+- [ ] Backend and frontend unit tests pass (`make test-backend`, `make test-frontend`).
+      TypeScript compiles with no errors. Lint is clean (`make lint`).
 - [ ] README has: setup/run/test steps, architecture, API summary, **performance
       considerations**, trade-offs and what I'd do next, **time spent**, **AI usage and prompt
       engineering write-up**.
@@ -442,8 +469,14 @@ filter. The tests assert this with `assertNumQueries(1)`.
 - `DJANGO_DEBUG=0` requires `ALLOWED_HOSTS` to include `localhost`, `127.0.0.1`, `backend`, `frontend`.
 - Shell scripts must have LF line endings and be executable (`.gitattributes` enforces LF).
 - Use `docker compose` (v2), never `docker-compose`.
-- `make test` runs as a separate Compose project (`jobdash-test`) on host port 3100 with a fresh
-  database, so it does not clash with a running `make up` stack on port 3000.
+- `make test` runs as a separate Compose project (`jobdash-test`) with a fresh database, so it does
+  not clash with a running `make up` stack on port 3000. Docker picks a free host port for it (the
+  E2E container reaches `http://frontend` inside Docker); `KEEP_STACK=1` publishes it on 3100.
+  If the stack isn't healthy after `STARTUP_TIMEOUT` seconds (300), it prints the logs and fails.
+  On failure the Playwright report and traces are copied to `e2e/playwright-report` and
+  `e2e/test-results`.
+- The db health check uses TCP (`pg_isready -h 127.0.0.1`): on a fresh volume, Postgres first
+  runs a temporary server on the Unix socket only, which would pass a socket check too early.
 - Apple Silicon: all chosen images are multi-arch and `psycopg[binary]` ships arm64 wheels.
   Do not add `platform:` overrides.
 - Do not `COPY` `node_modules` into images (see `.dockerignore`).

@@ -24,19 +24,21 @@ Claude appends a section per phase; **you** add your own notes under "My notes" 
 | Cursor pagination | Offset/limit with page numbers | No `COUNT(*)`, constant cost on deep pages, stable during inserts |
 | Playwright on `node:22-bookworm` | `mcr.microsoft.com/playwright` image | Evaluator only guarantees DockerHub |
 | Same-origin nginx proxy for `/api` | CORS between two origins | Simpler, no CORS config, matches production setups |
-| _add more as you go_ | | |
+| ESLint, with TypeScript 5.9 (Phase 0) | TypeScript 7 with no linter | `typescript-eslint` didn't support TypeScript 7 yet |
+| Remove the redundant single-column indexes at once (Phase 1) | Leave them until Phase 4 | The composite indexes already lead with those columns |
+| A Radix status menu that saves only on a choice (Phase 2) | A delay before saving from a native `<select>` | A stray key on a closed select saved a status; a delay would only hide it |
+| Commit the measurement scripts in `perf/`, with their own Compose project (Phase 4) | Throwaway scripts | Reproducible numbers; your main data can't be touched |
+| A language-aware collation for names (Phase 5a) | Byte order ("Zebra" before "apple") | _(yours)_ |
+| Pending and Running say "for … so far"; finished jobs say when (Phase 5a) | "for … so far" for every current status | _(yours)_ |
+| Search, create, toasts and the delete dialog only (Phase 5b) | Also a trigram index, `status_changed_at`, multi-status filters, a ⋯ menu | Kept to what needed no migration or API change; the rest is in the README's "Left out on purpose" |
+| An always-visible search bar, and "New job" opening a row under the toolbar (Phase 5b follow-up) | An expanding search icon and a + in the header | _(yours)_ |
+| Links in the text colour; blue only as a small accent | Blue links | _(yours)_ |
+| Fix all must and should review items, plus one nice-to-have: a startup time limit (Phase 6) | Also fix the other 26 nice-to-haves | _(yours)_ |
 
-## Prompt refinements
+## Prompt refinements, and what the AI got wrong
 
-| # | What I asked first | What went wrong / was missing | How I refined the prompt | Result |
-|---|---|---|---|---|
-| 1 | | | | |
-
-## What the AI got wrong (and how I caught it)
-
-| Issue | How I detected it | Fix |
-|---|---|---|
-| | | |
+Both are drafted in the README's "AI usage and prompt engineering" section, from the phase sections
+below and `prompt-log.md`. Each phase's "Errors, redos and corrections" has the full list.
 
 ---
 
@@ -1280,6 +1282,141 @@ No test containers, volumes or networks were left afterwards.
 - Safari: `:has()`, `overflow: clip` and `inert` are all supported since Safari 15.4 to 16, but I
   haven't run Safari.
 - Real phones.
+
+### My notes
+
+_(yours)_
+
+## Phase 6: Review and fixes (2026-12-13, Claude Code, plan mode first)
+
+**Goal:** a strict review of the whole repo against the brief and CLAUDE.md §12, with no changes,
+then fixing what you approved.
+
+### Your choices
+
+- **The review first, on its own:** a prioritised list grouped into must fix, should fix, nice to have,
+  and leave as is (with a reason). Nothing changed until you had read it.
+- **Fix every must and should item,** in the proposed order. Also:
+  - rerun the scroll measurement and update the README's figures (S13)
+  - a small set of frontend unit tests (Vitest, React Testing Library) for `utils/time.ts`,
+    `utils/listParams.ts`, the cache edits and the create form's validation, run by a new
+    `make test-frontend` in a container, **not** part of `make test` (S15)
+  - one nice-to-have only: a time limit on the stack's startup, so `make test` fails with logs
+    instead of hanging
+- **Left for you:** "Time spent" and your reflections in the README; "Model", "Why this approach" and
+  "My notes" here.
+
+### How the review was done
+
+- Three read-only reviewer agents went through the backend and Docker setup, the frontend, and the
+  E2E tests. I checked the README, the docs, hygiene and the perf numbers myself.
+- Every finding was checked against the code before it went on the list. Docker was down during the
+  review, so two findings were marked as reasoned, not reproduced: the delete race (S7) and gzip (S17).
+- Result: 4 must fix, 17 should fix, 27 nice to have, and a "leave as is" list. Every core requirement
+  and 4 of the 5 stretch goals were met; the frontend unit tests were missing.
+
+### What was done
+
+| Commit | Items |
+|---|---|
+| `test(e2e)`: wait for the list before Ctrl K; `expect` timeout 10 s | M3 |
+| `fix(backend)`: deletes go through `services.delete_job`, which locks the job | S7 |
+| `fix(infra)`: TCP health check for the db; nginx no longer forwards `Host`; exact Python pins; no fixed host port for `make test` | S3, S8, S6, S1 |
+| `chore(make)`: Playwright results copied out on failure; `STARTUP_TIMEOUT`; `make lint` | S5, S14, the nice-to-have |
+| `fix(frontend)`: Enter on search's Retry; busy Retry buttons; one Spinner and one field style; dead code and stale comments | S9, S10, S12 |
+| `test(e2e)`: a failed create (400, then 500); Retry by keyboard; loading the next pages; the click-elsewhere fix | S11, S9, S2, S4 |
+| `test(frontend)`: 55 Vitest tests and `make test-frontend` | S15 |
+| `docs`: README sections, CLAUDE.md drift, this section, the scroll figures | M1, M2, S13, S16 |
+
+S17 (gzip for `text/javascript`) was dropped: nginx 1.30.9 serves `.js` as `application/javascript`,
+which is already compressed (`Content-Encoding: gzip` on the bundle).
+
+### Verification (real output)
+
+- **The delete race, reproduced before the fix.** A new test holds a status change open in one thread
+  and sends a DELETE from another. On the old code it failed:
+  `IntegrityError ... violates foreign key constraint ... Key (id)=(559) is still referenced`. After the
+  fix: `Ran 59 tests ... OK`, and the race test passed 10 runs out of 10.
+- **The app at any address:** with `Host` headers `localhost:3400`, `192.168.1.50:3000` and
+  `my-vm.local`, every API call returned 200. Before the fix, an IP or a hostname got 400.
+- **The db health check:** one fresh Postgres, both checks polled in turn until TCP answered. Both
+  were down 7 times; then the socket answered 3 times while TCP didn't (the temporary init server);
+  both were down once while it restarted; then TCP was up. So a socket check can pass too early.
+- **No fixed port:** with port 3100 held by another container, `make test` still passed (23 tests, as
+  it was then). `make -n` shows port 3100 only with `KEEP_STACK=1`.
+- **Results on failure:** with a deliberately failing spec, `make test` printed `1 failed, 23 passed`,
+  exited 2, left `trace.zip` and `error-context.md` in `e2e/test-results` (owned by you, not root), and
+  left no containers.
+- **The time limit:** with `DJANGO_ALLOWED_HOSTS=example.com STARTUP_TIMEOUT=20`, the backend never got
+  healthy; `make test` printed `!! Still not healthy after 20 s.` and the logs (`DisallowedHost`), and
+  exited 2 after 21 s.
+- **`make lint`:** exit 0. A non-null assertion in `time.ts` made it exit 2 with
+  `no-non-null-assertion`; a type error in the E2E helpers made it exit 2 with TS2322.
+- **The click-elsewhere test (S4):** run alone on an empty database, it timed out: the trace shows 61
+  retries with `<html> intercepts pointer events`. After the fix it passed alone, as did both new E2E tests.
+- **Mutation checks for the new E2E tests:** with Enter on Retry cancelled again, the server's field
+  errors ignored, or next pages never loaded, each new test failed; restored from copies.
+- **The frontend fixes, in the browser:** spinners turn in the Create button, the search bar and the
+  footer's Retry, and the Running icon turns in rows but not in the filter link; the footer's Retry
+  shows `aria-busy="true"` while retrying; both text fields have the same height, border and radius.
+- **Unit tests:** `Tests 55 passed (55)`. Breaking six rules one at a time (UTF-16 length, no trim,
+  every list treated as the default, no de-duplication on prepend, three units in a duration, the
+  default ordering kept) each failed at least one test. A type error in a test file fails `tsc -b`, so
+  the build checks the tests; the main bundle kept the same hash (`index-xq7m0sGE.js`, 253.74 kB).
+- **E2E suite:** 25 passed.
+- **Scrolling 5,000 jobs** (1,000,000 seeded with `--seed 42`, `jobdash-perf` stack), run twice:
+
+  | | Brisk, run 1 | Brisk, run 2 | Very fast, run 1 | Very fast, run 2 |
+  |---|---|---|---|---|
+  | Time | 139.7 s | 138.3 s | 28.7 s | 27.3 s |
+  | Most rows in the DOM | 29 | 29 | 29 | 29 |
+  | Longest frame / frames over 50 ms | 83 ms / 7 | 133 ms / 9 | 100 ms / 2 | 33 ms / 0 |
+  | Long tasks (over 50 ms) | 0 | 4, longest 97 ms | 1, 82 ms | 0 |
+  | Placeholder on screen | 0 ms | 0 ms | 0 ms | 0 ms |
+  | JS heap | 4.8 → 7.7 MB | 4.8 → 7.8 MB | 4.8 → 7.9 MB | 4.8 → 7.9 MB |
+  | Status change: shown / saved | 18 / 53 ms | 14 / 31 ms | 9 / 24 ms | 15 / 21 ms |
+
+  Every job appeared once, in the order the API returned it, and the status change sent one PATCH.
+  Phase 4 measured 34 / 67 ms for the longest frame and Phase 5a 50 ms. The README gives the range.
+
+### Errors, redos and corrections
+
+1. **My review overstated S10.** It said the list, job and history Retry buttons gave no feedback. On a
+   first load that fails, Retry already turns the page back into the loading skeleton; the gap was the
+   list's footer and a failed refresh. A browser check found it, and the commit message says so.
+2. **S17 was a false alarm,** checked once Docker was up (see above).
+3. **The first lone run of the click-elsewhere test lost its error,** and the next run passed, because the
+   failed run had left a job behind and made the page taller: the bug itself. I recreated the database
+   before each run and kept the trace.
+4. **A safety check blocked one shell edit** of the Makefile (it couldn't parse `$$` and `$(if ...)` in a
+   heredoc). Nothing was changed; I made the edit with the editor tool instead.
+5. **Lint rejected my first unit test file:** `String(init?.body)` could stringify an object
+   (`no-base-to-string`). The tests read the body through a small checked helper now.
+6. **A test name read "rejects an whitespace-only name"**; fixed.
+7. **The first scroll run looked like a slowdown:** 83 and 100 ms longest frames, against 50 ms in Phase 5a.
+   A second run gave 133 and 33 ms. The runs differ more than the phases do, so the README gives the range
+   rather than claiming a change either way. I found nothing paint-heavy in the CSS added since.
+
+### Decisions for you to review
+
+- **`@testing-library/dom`** is in `devDependencies`: React Testing Library requires it as a peer. It isn't
+  named in CLAUDE.md §3, which lists React Testing Library itself. No existing package version changed, and
+  none of the 57 new packages has platform-specific binaries or install scripts.
+- **The test packages are installed in the frontend's build stage,** because `npm ci` installs dev
+  dependencies. The first build takes a little longer; the served image is unchanged.
+- **`make test` publishes no port** unless `KEEP_STACK=1`, so there is no URL to open during a run.
+- **`STARTUP_TIMEOUT` is 300 s,** generous for a first build on a slow machine.
+- **README trade-offs I drafted:** no sign-in, no live updates, and HTML errors from outside DRF. Check you
+  agree with them.
+
+### Left unverified
+
+- **A second click on a busy Retry is ignored by the code, but untested:** Playwright won't click a button
+  with `aria-disabled="true"`.
+- **`docker cp` on a Linux host:** on macOS the copied results belong to you. On Linux they should belong to
+  the user running `make`, but I haven't run it there.
+- **Whether scrolling got slower since Phase 5a.** The longest frame varies too much between runs in
+  headless Chromium without a GPU (33 to 133 ms) to tell. More runs, or a real browser with a GPU, would.
 
 ### My notes
 
