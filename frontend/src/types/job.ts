@@ -13,8 +13,20 @@ export const STATUS_LABELS: Record<StatusType, string> = {
 
 export const JOB_NAME_MAX_LENGTH = 255;
 
-/** Orderings the list endpoint accepts (CLAUDE.md §7). The API default is "-created_at". */
-export type JobOrdering = "-created_at" | "created_at" | "name" | "-name";
+/** Orderings the list endpoint accepts (CLAUDE.md §7). */
+export const JOB_ORDERINGS = ["-created_at", "created_at", "name", "-name"] as const;
+
+export type JobOrdering = (typeof JOB_ORDERINGS)[number];
+
+/** What the API uses when no ordering is given. */
+export const DEFAULT_ORDERING: JobOrdering = "-created_at";
+
+export const ORDERING_LABELS: Record<JobOrdering, string> = {
+  "-created_at": "Newest",
+  created_at: "Oldest",
+  name: "Name A–Z",
+  "-name": "Name Z–A",
+};
 
 /** API representation of a job. Field names match the JSON. */
 export interface Job {
@@ -34,7 +46,7 @@ export interface JobsPage {
   results: Job[];
 }
 
-/** What identifies a job list. An absent field means the API default. */
+/** What identifies a job list. An absent field means the default: every status, newest first. */
 export interface JobListParams {
   status?: StatusType;
   ordering?: JobOrdering;

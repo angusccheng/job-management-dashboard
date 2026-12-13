@@ -19,12 +19,11 @@ interface JobListProps {
   /** Why the last attempt to load another page failed, if it did. */
   loadMoreError: string | null;
   onLoadMore: () => void;
-  onDeleted: (job: Job) => void;
 }
 
 /** Virtualized, infinitely scrolling list. Only the rows near the viewport are in the DOM. */
 export function JobList(props: JobListProps) {
-  const { jobs, hasNextPage, isFetching, loadMoreError, onLoadMore, onDeleted } = props;
+  const { jobs, hasNextPage, isFetching, loadMoreError, onLoadMore } = props;
   const now = useNow();
 
   // Distance from the top of the page to the list. It may go slightly stale when an error
@@ -80,7 +79,7 @@ export function JobList(props: JobListProps) {
               aria-posinset={virtualRow.index + 1}
               aria-setsize={hasNextPage ? -1 : jobs.length}
             >
-              <JobRow job={job} now={now} onDeleted={onDeleted} />
+              <JobRow job={job} now={now} />
             </li>
           );
         })}

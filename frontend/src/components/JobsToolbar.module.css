@@ -1,0 +1,84 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-bottom: var(--space-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip,
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    border-color var(--transition),
+    transform var(--transition);
+}
+
+.chip:hover,
+.sort:hover,
+.sort[data-state="open"] {
+  background: var(--color-bg-hover);
+}
+
+.chip:active,
+.sort:active {
+  transform: scale(var(--press-scale));
+}
+
+.chip[aria-current] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+/* A label, not a running job, so it keeps still. */
+.chip svg[data-status] {
+  width: 1rem;
+  height: 1rem;
+  animation: none;
+}
+
+.chip[aria-current] svg[data-status] {
+  color: inherit;
+}
+
+.sort {
+  border-radius: var(--radius);
+}
+
+.sort svg {
+  color: var(--color-text-muted);
+}
+
+/* No focus ring for mouse and touch. See utils/pointerInput.ts. */
+:global([data-pointer]) .sort:focus-visible {
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .chip,
+  .sort {
+    min-height: 2.5rem;
+  }
+}

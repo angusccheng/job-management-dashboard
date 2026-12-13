@@ -1,4 +1,4 @@
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import { hashKey, type InfiniteData, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import type { Job, JobListParams, JobsPage } from "../types/job.ts";
 
 export const jobsKeys = {
@@ -11,27 +11,33 @@ export const jobsKeys = {
 
 export type JobsData = InfiniteData<JobsPage, string>;
 
+/** No filter, newest first: the one list where we know where a new or changed job belongs. */
+function isDefaultList(queryKey: QueryKey): boolean {
+  return hashKey(queryKey) === hashKey(jobsKeys.list({}));
+}
+
 /**
- * The only way mutations change cached job lists.
+ * Edits cached lists in place rather than refetching, because refetching an infinite query reloads
+ * every loaded page. That is safe: the API's cursor is a keyset, so adding or removing rows does
+ * not shift later pages.
  *
- * Edits the cache in place rather than invalidating, because refetching an infinite query
- * reloads every loaded page. That is safe here: the API's cursor is a keyset, so adding or
- * removing rows does not shift later pages.
+ * `scope` must be "default" for an edit that is only right in the default list, such as putting a
+ * new job at the top. Follow those with `refetchOtherLists`.
  *
  * Fetches are cancelled first. A next-page fetch writes back the pages it started with, which
  * would silently undo an edit made in the meantime. JobList restarts it if it is still needed.
- *
- * The edits below assume the default list: no filter, newest first. Once filtering and sorting
- * exist (Phase 5), a list whose key has a status or a non-default ordering must be invalidated
- * here instead, or a job would stay in a list it no longer matches or appear in the wrong place.
  */
-export async function updateJobLists(
+export async function editJobLists(
   queryClient: QueryClient,
   edit: (data: JobsData) => JobsData,
+  scope: "all" | "default" = "all",
 ): Promise<void> {
   const filter = { queryKey: jobsKeys.lists() };
   await queryClient.cancelQueries(filter);
   for (const [queryKey, data] of queryClient.getQueriesData<JobsData>(filter)) {
+    if (scope === "default" && !isDefaultList(queryKey)) {
+      continue;
+    }
     if (data) {
       queryClient.setQueryData<JobsData>(queryKey, edit(data));
     } else {
@@ -39,6 +45,19 @@ export async function updateJobLists(
       void queryClient.invalidateQueries({ queryKey, exact: true });
     }
   }
+}
+
+/**
+ * Refetches the filtered and sorted lists, because only the server knows whether a new or changed
+ * job belongs in them, and where. Lists that aren't on screen are refetched when they next are.
+ *
+ * Call it once the server has answered. Any earlier, and it would bring back the old data.
+ */
+export function refetchOtherLists(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({
+    queryKey: jobsKeys.lists(),
+    predicate: ({ queryKey }) => !isDefaultList(queryKey),
+  });
 }
 
 function mapPages(data: JobsData, edit: (jobs: Job[], pageIndex: number) => Job[]): JobsData {
@@ -58,7 +77,7 @@ export function removeJob(data: JobsData, id: number): JobsData {
   return mapPages(data, (jobs) => jobs.filter((job) => job.id !== id));
 }
 
-/** Newest first, so a new job goes at the top of the first page. */
+/** Newest first, so a new job goes at the top of the first page. Only right in the default list. */
 export function prependJob(data: JobsData, newJob: Job): JobsData {
   return mapPages(removeJob(data, newJob.id), (jobs, pageIndex) =>
     pageIndex === 0 ? [newJob, ...jobs] : jobs,

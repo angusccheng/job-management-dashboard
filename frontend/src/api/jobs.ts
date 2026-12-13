@@ -1,14 +1,12 @@
 import type { Job, JobListParams, JobsPage, StatusType } from "../types/job.ts";
+import { listSearch } from "../utils/listParams.ts";
 import { request } from "./client.ts";
 
 const JOBS_URL = "/api/jobs/";
 
 /** URL of a list's first page. Later pages come from `next`, never from here. */
-export function jobsListUrl({ status, ordering }: JobListParams): string {
-  const query = new URLSearchParams();
-  if (status) query.set("status", status);
-  if (ordering) query.set("ordering", ordering);
-  return query.size > 0 ? `${JOBS_URL}?${query.toString()}` : JOBS_URL;
+export function jobsListUrl(params: JobListParams): string {
+  return JOBS_URL + listSearch(params);
 }
 
 export function fetchJobsPage(url: string, signal: AbortSignal): Promise<JobsPage> {

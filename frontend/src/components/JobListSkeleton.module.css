@@ -1,3 +1,8 @@
+/* Appears after a moment, so a quick answer (the usual case) doesn't make the page flash. */
+.skeleton {
+  animation: appear 150ms ease-out 150ms backwards;
+}
+
 .row {
   display: grid;
   grid-template-columns: 1.125rem minmax(0, 1fr) 6rem;
@@ -27,6 +32,12 @@
 
 .row:nth-child(even) .name {
   width: min(13rem, 60%);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes pulse {

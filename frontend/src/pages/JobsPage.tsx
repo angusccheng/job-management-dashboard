@@ -1,17 +1,22 @@
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
+import { useSearchParams } from "react-router";
 import { CreateJobForm } from "../components/CreateJobForm.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { JobList } from "../components/JobList.tsx";
 import { JobListSkeleton } from "../components/JobListSkeleton.tsx";
+import { JobsToolbar } from "../components/JobsToolbar.tsx";
 import { useJobs } from "../hooks/useJobs.ts";
+import { useListFocus } from "../hooks/useListFocus.ts";
 import { usePageTitle } from "../hooks/usePageTitle.ts";
 import { useAnnounceLoading } from "../hooks/useToast.ts";
-import type { Job } from "../types/job.ts";
+import { listSearch, parseListParams } from "../utils/listParams.ts";
 import styles from "./JobsPage.module.css";
 
 export function JobsPage() {
   usePageTitle("Jobs");
+  const [query] = useSearchParams();
+  const params = parseListParams(query);
   const {
     data: jobs,
     error,
@@ -21,19 +26,11 @@ export function JobsPage() {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useJobs();
+  } = useJobs(params);
   useAnnounceLoading("Loading jobs…", isPending);
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const { headingRef, handleFocus } = useListFocus(jobs);
 
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
-
-  const handleDeleted = useCallback((job: Job) => {
-    // If focus was in the deleted row it would be lost. Leave it alone if the user moved on.
-    const focusedRow = document.activeElement?.closest("[data-job-id]");
-    if (focusedRow?.getAttribute("data-job-id") === String(job.id)) {
-      headingRef.current?.focus({ preventScroll: true });
-    }
-  }, []);
 
   // Deleting every loaded row does not make the list empty while there are more pages.
   const isEmpty = jobs?.length === 0 && !hasNextPage;
@@ -41,10 +38,11 @@ export function JobsPage() {
   return (
     <div className={styles.page}>
       <CreateJobForm />
-      <section aria-labelledby="jobs-heading">
+      <section aria-labelledby="jobs-heading" onFocus={handleFocus}>
         <h2 id="jobs-heading" ref={headingRef} tabIndex={-1} className="visually-hidden">
           Jobs
         </h2>
+        <JobsToolbar params={params} />
         {error && !isFetchNextPageError && (
           <ErrorBanner
             title="Couldn't load jobs"
@@ -53,15 +51,16 @@ export function JobsPage() {
           />
         )}
         {isPending && <JobListSkeleton rows={8} />}
-        {isEmpty && <EmptyState />}
+        {isEmpty && <EmptyState {...params} />}
         {jobs && !isEmpty && (
           <JobList
+            // A different view is a different list: don't carry over scroll or confirm state.
+            key={listSearch(params)}
             jobs={jobs}
             hasNextPage={hasNextPage}
             isFetching={isFetching}
             loadMoreError={isFetchNextPageError ? (error?.message ?? null) : null}
             onLoadMore={loadMore}
-            onDeleted={handleDeleted}
           />
         )}
       </section>

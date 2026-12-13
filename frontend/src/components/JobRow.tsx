@@ -14,13 +14,12 @@ import { StatusMenu } from "./StatusMenu.tsx";
 interface JobRowProps {
   job: Job;
   now: number;
-  onDeleted: (job: Job) => void;
 }
 
 /** Contents of one list item. Memoized because the list re-renders while scrolling. */
-export const JobRow = memo(function JobRow({ job, now, onDeleted }: JobRowProps) {
+export const JobRow = memo(function JobRow({ job, now }: JobRowProps) {
   const updateStatus = useUpdateJobStatus(job);
-  const deleteJob = useDeleteJob(job, onDeleted);
+  const deleteJob = useDeleteJob(job);
   const { isPending, isDeleting, errorMessage } = useRowMutation(job.id);
 
   const [isConfirming, setIsConfirming] = useState(false);
