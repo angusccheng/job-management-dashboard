@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
@@ -10,6 +10,7 @@ import { useListFocus } from "../hooks/useListFocus.ts";
 import { usePageTitle } from "../hooks/usePageTitle.ts";
 import { useAnnounceLoading } from "../hooks/useAnnounceLoading.ts";
 import { listSearch, parseListParams } from "../utils/listParams.ts";
+import { preloadJobDetailPage } from "./lazyPages.ts";
 import styles from "./JobsPage.module.css";
 
 export function JobsPage() {
@@ -31,6 +32,18 @@ export function JobsPage() {
   const { headingRef, handleFocus } = useListFocus(jobs);
 
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+
+  // Once the list is on screen and the browser has nothing else to do, fetch the job page, so the
+  // first click on a job doesn't wait for it. Safari has no idle callback: it waits a second.
+  useEffect(() => {
+    if (isPending) return;
+    if ("requestIdleCallback" in window) {
+      const id = requestIdleCallback(preloadJobDetailPage);
+      return () => cancelIdleCallback(id);
+    }
+    const timer = setTimeout(preloadJobDetailPage, 1000);
+    return () => clearTimeout(timer);
+  }, [isPending]);
 
   // Deleting every loaded row does not make the list empty while there are more pages.
   const isEmpty = jobs?.length === 0 && !hasNextPage;
