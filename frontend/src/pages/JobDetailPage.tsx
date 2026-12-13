@@ -80,26 +80,28 @@ function JobDetail({ job }: { job: Job }) {
     <>
       <div className={styles.heading} data-confirming={isConfirming || undefined}>
         <h1 className={styles.name}>{job.name}</h1>
-        {isConfirming ? (
-          <DeleteConfirm
-            jobName={job.name}
-            onCancel={() => setIsConfirming(false)}
-            onConfirm={handleDelete}
-          />
-        ) : (
-          <IconButton
-            ref={deleteRef}
-            icon={Trash2}
-            label={`Delete ${job.name}`}
-            tooltip="Delete"
-            variant="delete"
-            isLoading={isDeleting}
-            aria-disabled={isPending}
-            onClick={() => {
-              if (!isPending) setIsConfirming(true);
-            }}
-          />
-        )}
+        <div className={styles.actions}>
+          {isConfirming ? (
+            <DeleteConfirm
+              jobName={job.name}
+              onCancel={() => setIsConfirming(false)}
+              onConfirm={handleDelete}
+            />
+          ) : (
+            <IconButton
+              ref={deleteRef}
+              icon={Trash2}
+              label={`Delete ${job.name}`}
+              tooltip="Delete"
+              variant="delete"
+              isLoading={isDeleting}
+              aria-disabled={isPending}
+              onClick={() => {
+                if (!isPending) setIsConfirming(true);
+              }}
+            />
+          )}
+        </div>
       </div>
       {errorMessage && (
         <p className={styles.error} role="alert">
@@ -135,7 +137,7 @@ function JobDetail({ job }: { job: Job }) {
 
 function Fact(props: { label: string; children: ReactNode; detail?: ReactNode }) {
   return (
-    <div>
+    <div className={styles.fact}>
       <dt className={styles.label}>{props.label}</dt>
       <dd className={styles.value}>{props.children}</dd>
       {props.detail && <dd className={styles.detail}>{props.detail}</dd>}

@@ -63,7 +63,9 @@
   color: inherit;
 }
 
+/* On the right even when it has a line of its own, because that is where its menu opens. */
 .sort {
+  margin-left: auto;
   border-radius: var(--radius);
 }
 
