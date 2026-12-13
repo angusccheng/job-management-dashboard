@@ -1,7 +1,7 @@
 export type FieldErrors = Record<string, string[]>;
 
 /** Status used for requests that never got an HTTP response. */
-export const NETWORK_ERROR_STATUS = 0;
+const NETWORK_ERROR_STATUS = 0;
 
 /** Any failed API call: an HTTP error status, a network failure or an unreadable response. */
 export class ApiError extends Error {

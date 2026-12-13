@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect } from "react";
 
 /** Sets the message of the app's polite live region, or clears it with null. */
-export type SetLoadingMessage = (message: string | null) => void;
+type SetLoadingMessage =(message: string | null) => void;
 
 export const LoadingAnnouncerContext = createContext<SetLoadingMessage | null>(null);
 

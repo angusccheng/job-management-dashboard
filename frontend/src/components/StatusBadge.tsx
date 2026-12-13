@@ -12,7 +12,7 @@ interface StatusBadgeProps {
 /** The status as a tinted pill with its name in text. */
 export function StatusBadge({ status, id, children }: StatusBadgeProps) {
   return (
-    <span id={id} className={styles.badge} data-status={status} data-testid="status-badge">
+    <span id={id} className={styles.badge} data-status={status}>
       {STATUS_LABELS[status]}
       {children}
     </span>

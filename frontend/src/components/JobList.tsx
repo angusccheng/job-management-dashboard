@@ -34,8 +34,8 @@ export function JobList(props: JobListProps) {
   const { view, jobs, hasNextPage, isFetching, loadMoreError, onLoadMore } = props;
   const now = useNow();
 
-  // Distance from the top of the page to the list. It may go slightly stale when an error
-  // appears above the list; overscan more than covers that.
+  // Distance from the top of the page to the list. It goes slightly stale when something above
+  // the list changes height (the create row, an error); overscan more than covers that.
   const [scrollMargin, setScrollMargin] = useState(0);
   const measureList = useCallback((list: HTMLUListElement | null) => {
     if (list) setScrollMargin(list.getBoundingClientRect().top + window.scrollY);
@@ -108,6 +108,7 @@ export function JobList(props: JobListProps) {
               title="Couldn't load more jobs"
               message={loadMoreError}
               onRetry={onLoadMore}
+              isRetrying={isFetching}
             />
           )}
         </div>

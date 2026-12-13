@@ -1,10 +1,10 @@
-import { LoaderCircle } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../api/client.ts";
 import { useCreateJob } from "../hooks/useCreateJob.ts";
 import { JOB_NAME_MAX_LENGTH } from "../types/job.ts";
 import { Button } from "./Button.tsx";
 import styles from "./CreateJobRow.module.css";
+import { Spinner } from "./Spinner.tsx";
 
 /**
  * Put on each button that opens the row. A click on one doesn't count as a click elsewhere, so an
@@ -148,9 +148,7 @@ export function CreateJobRow({ id, isOpen, focusRequest, onClose }: CreateJobRow
               aria-disabled={createJob.isPending}
               aria-busy={createJob.isPending}
             >
-              {createJob.isPending && (
-                <LoaderCircle className={styles.spinner} size={16} aria-hidden="true" />
-              )}
+              {createJob.isPending && <Spinner />}
               Create
             </Button>
           </div>

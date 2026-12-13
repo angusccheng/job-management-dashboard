@@ -15,7 +15,7 @@
 }
 
 .fieldIcon,
-.spinner,
+.fetching,
 .shortcut {
   position: absolute;
   top: 50%;
@@ -28,9 +28,8 @@
   left: var(--space-3);
 }
 
-.spinner {
+.fetching {
   right: var(--space-3);
-  animation: spin 1.2s linear infinite;
 }
 
 /* A hint only: the field's aria-keyshortcuts tells screen readers. */
@@ -45,12 +44,12 @@
 }
 
 .input {
-  composes: input from "./CreateJobRow.module.css";
+  composes: input from "../styles/input.module.css";
   width: 100%;
   text-overflow: ellipsis;
 }
 
-/* Room for the icon and the hint. Two classes, so this wins over the composed padding whichever
+/* Room for the icon and the hint. Two classes, so this wins over the shared padding whichever
    file loads first. */
 .field .input {
   padding-inline: calc(var(--space-3) + 16px + var(--space-2)) calc(var(--space-3) + 3.5rem);
@@ -133,11 +132,5 @@
 @media (max-width: 40rem) {
   .search {
     flex: 1 0 9.5rem;
-  }
-}
-
-@keyframes spin {
-  to {
-    rotate: 360deg;
   }
 }

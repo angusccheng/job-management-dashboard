@@ -87,6 +87,7 @@ export function JobsPage() {
             title="Couldn't load jobs"
             message={error.message}
             onRetry={() => void refetch()}
+            isRetrying={isFetching}
           />
         )}
         {isPending && <JobListSkeleton rows={8} />}

@@ -1,6 +1,9 @@
 import styles from "./JobListSkeleton.module.css";
 
-/** Placeholder rows. Hidden from screen readers: JobsPage announces loading instead. */
+/**
+ * Placeholder rows, for the list, a job's page and its history. Hidden from screen readers: the
+ * pages announce loading with useAnnounceLoading instead.
+ */
 export function JobListSkeleton({ rows }: { rows: number }) {
   return (
     <div className={styles.skeleton} aria-hidden="true" data-testid="job-list-skeleton">

@@ -18,7 +18,7 @@ function describeTime(entry: JobStatusEntry, next: JobStatusEntry | undefined, n
 
 /** Every status the job has had, newest first. */
 export function StatusHistory({ jobId, now }: { jobId: number; now: number }) {
-  const { data: entries, error, isPending, refetch } = useJobStatuses(jobId);
+  const { data: entries, error, isPending, isFetching, refetch } = useJobStatuses(jobId);
 
   return (
     <>
@@ -27,6 +27,7 @@ export function StatusHistory({ jobId, now }: { jobId: number; now: number }) {
           title="Couldn't load the status history"
           message={error.message}
           onRetry={() => void refetch()}
+          isRetrying={isFetching}
         />
       )}
       {isPending && <JobListSkeleton rows={2} />}

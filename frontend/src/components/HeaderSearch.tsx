@@ -1,5 +1,5 @@
 import { Command } from "cmdk";
-import { LoaderCircle, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import {
   type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -14,6 +14,7 @@ import { SEARCH_LIMIT, SEARCH_MIN_LENGTH, useJobSearch } from "../hooks/useJobSe
 import { jobLinkState } from "../utils/listLink.ts";
 import { Button } from "./Button.tsx";
 import styles from "./HeaderSearch.module.css";
+import { Spinner } from "./Spinner.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";
 
@@ -165,7 +166,7 @@ export function HeaderSearch() {
             onKeyDown={handleInputKeyDown}
           />
           {search.isFetching ? (
-            <LoaderCircle className={styles.spinner} size={16} aria-hidden="true" />
+            <Spinner className={styles.fetching} />
           ) : (
             input === "" && (
               <kbd className={styles.shortcut} aria-hidden="true">
@@ -181,7 +182,9 @@ export function HeaderSearch() {
               {status.text}
             </p>
             {search.error && search.isLongEnough && (
-              <div className={styles.retry}>
+              // Enter here belongs to the button. The search's own Enter handling (ours and
+              // cmdk's) is for the results, and would cancel the click.
+              <div className={styles.retry} onKeyDown={(event) => event.stopPropagation()}>
                 <Button onClick={search.retry}>Retry</Button>
               </div>
             )}

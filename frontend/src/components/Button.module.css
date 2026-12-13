@@ -26,6 +26,12 @@
   transform: scale(var(--press-scale));
 }
 
+/* Busy rather than disabled: it keeps focus, and screen readers still find it. */
+.button[aria-disabled="true"] {
+  cursor: progress;
+  transform: none;
+}
+
 .button[data-variant="danger"] {
   border-color: var(--color-danger);
   background: var(--color-danger);

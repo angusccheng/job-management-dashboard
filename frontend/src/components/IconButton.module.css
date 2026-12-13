@@ -37,21 +37,10 @@
   color: var(--color-danger);
 }
 
-.button:disabled,
 .button[aria-disabled="true"] {
   cursor: progress;
   opacity: 0.6;
   transform: none;
-}
-
-.spinner {
-  animation: spin 1.2s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* Lined up with the button's right edge, because every tooltip here is at the right of the page

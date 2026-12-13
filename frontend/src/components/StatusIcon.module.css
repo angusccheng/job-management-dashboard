@@ -7,9 +7,9 @@
   color: var(--status-pending-icon);
 }
 
+/* Turns, like a Spinner (StatusIcon.tsx adds its class). */
 .icon[data-status="RUNNING"] {
   color: var(--status-running-icon);
-  animation: spin 1.2s linear infinite;
 }
 
 .icon[data-status="COMPLETED"] {
@@ -22,10 +22,4 @@
 
 .icon[data-status="CANCELLED"] {
   color: var(--status-cancelled-icon);
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

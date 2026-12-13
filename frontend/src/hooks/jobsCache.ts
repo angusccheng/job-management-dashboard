@@ -30,8 +30,9 @@ function isDefaultList(queryKey: QueryKey): boolean {
  * `scope` must be "default" for an edit that is only right in the default list, such as putting a
  * new job at the top. Follow those with `refetchOtherLists`.
  *
- * Fetches are cancelled first. A next-page fetch writes back the pages it started with, which
- * would silently undo an edit made in the meantime. JobList restarts it if it is still needed.
+ * Fetches are cancelled first. A fetch writes back the pages it started with, which would silently
+ * undo an edit made in the meantime. JobList starts a cancelled next-page fetch again if it is still
+ * needed. A cancelled refetch is not started again: the list keeps its pages, with the edit.
  */
 export async function editJobLists(
   queryClient: QueryClient,

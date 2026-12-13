@@ -1,6 +1,7 @@
-import { LoaderCircle, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import styles from "./IconButton.module.css";
+import { Spinner } from "./Spinner.tsx";
 
 interface IconButtonProps extends Omit<ComponentProps<"button">, "children" | "aria-label"> {
   icon: LucideIcon;
@@ -14,14 +15,13 @@ interface IconButtonProps extends Omit<ComponentProps<"button">, "children" | "a
 }
 
 export function IconButton({
-  icon,
+  icon: Icon,
   label,
   tooltip,
   variant = "plain",
   isLoading = false,
   ...props
 }: IconButtonProps) {
-  const Icon = isLoading ? LoaderCircle : icon;
   return (
     <span className={styles.wrapper}>
       <button
@@ -32,7 +32,7 @@ export function IconButton({
         aria-label={label}
         aria-busy={isLoading}
       >
-        <Icon className={isLoading ? styles.spinner : undefined} size={18} aria-hidden="true" />
+        {isLoading ? <Spinner size={18} /> : <Icon size={18} aria-hidden="true" />}
       </button>
       {/* Hidden from screen readers, because the label already says it. */}
       {tooltip && (

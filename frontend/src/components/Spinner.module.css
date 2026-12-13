@@ -1,0 +1,10 @@
+/* Also used by StatusIcon for running jobs. Reduced motion stops it (global.css). */
+.spinner {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

@@ -30,7 +30,7 @@ export function JobDetailPage() {
 }
 
 function JobLoader({ id }: { id: number }) {
-  const { data: job, error, isPending, refetch } = useJob(id);
+  const { data: job, error, isPending, isFetching, refetch } = useJob(id);
   useAnnounceLoading("Loading job…", isPending);
 
   // Checked first: the job may be known from the list, but deleted since.
@@ -44,6 +44,7 @@ function JobLoader({ id }: { id: number }) {
           title="Couldn't load this job"
           message={error.message}
           onRetry={() => void refetch()}
+          isRetrying={isFetching}
         />
       )}
       {isPending && <JobListSkeleton rows={3} />}
