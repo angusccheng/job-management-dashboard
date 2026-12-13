@@ -12,10 +12,22 @@ export function uniqueName(): string {
 }
 
 /** Sets up a job without the UI, so that a broken form only fails the tests about the form. */
-export async function createJobViaApi(request: APIRequestContext): Promise<CreatedJob> {
-  const response = await request.post(JOBS_PATH, { data: { name: uniqueName() } });
+export async function createJobViaApi(
+  request: APIRequestContext,
+  name = uniqueName(),
+): Promise<CreatedJob> {
+  const response = await request.post(JOBS_PATH, { data: { name } });
   expect(response.status(), "POST /api/jobs/ should return 201").toBe(201);
   return (await response.json()) as CreatedJob;
+}
+
+export async function createFailedJobViaApi(request: APIRequestContext): Promise<CreatedJob> {
+  const job = await createJobViaApi(request);
+  const response = await request.patch(`${JOBS_PATH}${job.id}/`, {
+    data: { status_type: "FAILED" },
+  });
+  expect(response.status(), "PATCH /api/jobs/<id>/ should return 200").toBe(200);
+  return job;
 }
 
 export function jobNameInput(page: Page): Locator {
@@ -27,7 +39,7 @@ export async function submitJobForm(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Create job", exact: true }).click();
 }
 
-/** Scoped to the list, because the page's live region also contains names ("Created X"). */
+/** Scoped to the list, because toasts and the live region also contain names. */
 export function jobRow(page: Page, name: string): Locator {
   return page
     .getByRole("list", { name: "Jobs", exact: true })
@@ -40,8 +52,20 @@ export function rowButton(page: Page, jobName: string, buttonName: string): Loca
   return jobRow(page, jobName).getByRole("button", { name: buttonName, exact: true });
 }
 
+/** The job's status pill, in the list or on the job's own page. */
 export function statusButton(page: Page, name: string): Locator {
-  return rowButton(page, name, `Status for ${name}`);
+  return page.getByRole("button", { name: `Status for ${name}`, exact: true });
+}
+
+/** A chip in the toolbar. The selected one has aria-current="true". */
+export function filterChip(page: Page, label: string): Locator {
+  return page
+    .getByRole("navigation", { name: "Filter by status", exact: true })
+    .getByRole("link", { name: label, exact: true });
+}
+
+export function toast(page: Page, message: string): Locator {
+  return page.getByTestId("toast").getByText(message, { exact: true });
 }
 
 /** Picks a status from the job's menu. Does not wait for the save: see expectStatusSaved. */
