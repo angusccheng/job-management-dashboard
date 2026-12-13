@@ -20,15 +20,24 @@ test("shows a job's history, which grows with each status change", async ({ page
   await expect(page).toHaveURL(`/jobs/${id}`);
   await expect(page).toHaveTitle(`${name} · Job Management Dashboard`);
   await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
-  await expect(history).toHaveText([/^Pending · for under 1 min so far/]);
+  await expect(history).toHaveText([/^Pending · for under 1m so far/]);
 
   await chooseStatus(page, name, "Running");
   await expectStatusSaved(page, name, "Running");
-  await expect(history).toHaveText([/^Running · for under 1 min so far/, /^Pending · .+ sec/]);
+  // A status that has ended shows how long it lasted: here, a few seconds.
+  const lasted = /(under 1s|\d+s)/.source;
+  await expect(history).toHaveText([
+    /^Running · for under 1m so far/,
+    new RegExp(`^Pending · ${lasted}`),
+  ]);
 
   await chooseStatus(page, name, "Completed");
   await expectStatusSaved(page, name, "Completed");
-  const fullHistory = [/^Completed · just now/, /^Running · .+ sec/, /^Pending · .+ sec/];
+  const fullHistory = [
+    /^Completed · just now/,
+    new RegExp(`^Running · ${lasted}`),
+    new RegExp(`^Pending · ${lasted}`),
+  ];
   await expect(history).toHaveText(fullHistory);
 
   await page.reload();

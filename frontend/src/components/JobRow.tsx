@@ -26,7 +26,9 @@ export const JobRow = memo(function JobRow({ job, now }: JobRowProps) {
 
   return (
     <div className={styles.row}>
-      <StatusIcon status={job.current_status} />
+      <span className={styles.icon}>
+        <StatusIcon status={job.current_status} />
+      </span>
       <Link
         to={`/jobs/${job.id}`}
         state={listLinkState(location)}
@@ -35,6 +37,9 @@ export const JobRow = memo(function JobRow({ job, now }: JobRowProps) {
       >
         {job.name}
       </Link>
+      <p className={styles.meta}>
+        #{job.id} · created <RelativeTime iso={job.created_at} now={now} />
+      </p>
       <span className={styles.status}>
         <StatusMenu
           jobName={job.name}
@@ -43,15 +48,14 @@ export const JobRow = memo(function JobRow({ job, now }: JobRowProps) {
           onChange={(status) => updateStatus.mutate(status)}
         />
       </span>
-      <span className={styles.time}>
-        <RelativeTime iso={job.created_at} now={now} />
+      <span className={styles.delete}>
+        <DeleteJobButton
+          jobName={job.name}
+          isBlocked={isPending}
+          isDeleting={isDeleting}
+          onConfirm={() => deleteJob.mutate()}
+        />
       </span>
-      <DeleteJobButton
-        jobName={job.name}
-        isBlocked={isPending}
-        isDeleting={isDeleting}
-        onConfirm={() => deleteJob.mutate()}
-      />
       {errorMessage && (
         <p className={styles.error} role="alert">
           {errorMessage}

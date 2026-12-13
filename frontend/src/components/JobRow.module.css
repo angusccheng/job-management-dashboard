@@ -1,6 +1,10 @@
+/* Icon, name over its details, status, delete. */
 .row {
   display: grid;
-  grid-template-columns: 1.125rem minmax(0, 1fr) 8rem 6.5rem auto;
+  grid-template-columns: 1.125rem minmax(0, 1fr) 7rem auto;
+  grid-template-areas:
+    "icon name status delete"
+    "icon meta status delete";
   align-items: center;
   column-gap: var(--space-3);
   min-height: var(--row-height);
@@ -16,8 +20,19 @@
   background: var(--color-bg-hover);
 }
 
+.icon {
+  display: flex;
+  grid-area: icon;
+}
+
+.delete {
+  display: flex;
+  grid-area: delete;
+}
+
 /* Only as wide as the text, so that a click next to it doesn't open the job. */
 .name {
+  grid-area: name;
   justify-self: start;
   max-width: 100%;
   overflow: hidden;
@@ -33,12 +48,18 @@
   text-underline-offset: 0.2em;
 }
 
-.time {
+.meta {
+  grid-area: meta;
+  overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.status {
+  grid-area: status;
 }
 
 .error {
@@ -48,23 +69,14 @@
   font-size: var(--text-sm);
 }
 
-/* Two lines: icon and name, then status, time and delete. */
+/* Two lines: icon and name, then the details, status and delete. */
 @media (max-width: 40rem) {
   .row {
-    grid-template-columns: 1.125rem auto minmax(0, 1fr) auto;
+    grid-template-columns: 1.125rem minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "icon name name name"
+      ". meta status delete";
     row-gap: var(--space-1);
     padding: var(--space-2) var(--space-1);
-  }
-
-  .name {
-    grid-column: 2 / -1;
-  }
-
-  .status {
-    grid-column: 2;
-  }
-
-  .time {
-    text-align: left;
   }
 }
