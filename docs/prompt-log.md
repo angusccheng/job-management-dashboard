@@ -397,3 +397,237 @@ Keep it concise and readable. Commit, and add a Phase 4 section to docs/ai-log.m
 ````text
 Yes, leave it
 ````
+
+## 2026-12-12 19:56:47  ·  session `6fbf9679`
+
+````text
+
+
+<pasted_content id="663c">
+Phase 5a: stretch goals focused on UX. Start in plan mode.
+
+1. Filter + sort toolbar above the list (GitHub/Vercel style):
+   - Status filter chips: All, Pending, Running, Completed, Failed, Cancelled, each with
+     its status icon; the selected chip is filled.
+   - Sort menu: Newest, Oldest, Name A–Z, Name Z–A.
+   - Store both in the URL (?status=FAILED&ordering=name) so a view survives reload and
+     can be shared. Back/forward work.
+   - Apply the Phase 2 cache rule: when a filter or non-default ordering is active,
+     invalidate instead of editing the cache in place (a job changed to Running must
+     leave a "Failed" view; a new job must not jump to the top of a name-sorted list).
+   - Per-filter empty state ("No failed jobs").
+   - Must work at 375px (chips wrap or scroll horizontally).
+
+2. Job details page at /jobs/:id (React Router, already approved). A separate page, not
+   a pop-up. Covers two stretch goals: Job Details View and Job Status History View.
+   - The job name in the list links to it.
+   - Shows name, current status (same status menu), created/updated times, ID, and
+     delete (same inline confirm; after deleting, return to the list).
+   - Status history timeline, newest first: icon + label + time spent in that status
+     ("Running · 1 hr 37 min", current one "for 2 hr so far") + timestamp.
+     Backend: GET /api/jobs/<id>/statuses/ per CLAUDE.md §7, using the
+     (job, -timestamp, -id) index. A status change on this page updates the timeline.
+   - Back link that keeps the previous filter/sort.
+   - Friendly 404 page for a missing job and for unknown URLs.
+
+3. Toasts for successful actions: "Job created · {name}", "Job deleted · {name}",
+   "Marked as {status} · {name}". Bottom-right, stack, auto-dismiss after ~4s, closable,
+   announced via the existing live region (no duplicate announcements), motion off
+   under prefers-reduced-motion. Errors stay inline on the row/form as now. Build it
+   ourselves (small component) unless a dependency is clearly better; ask first.
+
+4. Polish: a proper favicon (simple icon matching the title icon) and page titles
+   ("Jobs · Job Management Dashboard", "{name} · Job Management Dashboard").
+
+5. Tests:
+   - Backend: statuses endpoint (order, 404, query count).
+   - E2E: filtering (a job leaves the filtered view after a status change, with a toast),
+     sorting by name, opening the details page, history shows each change after reload,
+     and a 404. Keep the existing 8 passing. Run the suite 5 times in a row, then
+     make test twice.
+
+Same design language as Phase 2. Screenshot the toolbar, a filtered empty state, the
+details page, a toast and the 404 at 1280px and 375px; look at them and fix anything
+off. Build, lint, typecheck, make test-backend, commit in small steps, update CLAUDE.md
+(layout/API/routes) and add a Phase 5a section to docs/ai-log.md.
+</pasted_content id="663c">
+
+````
+
+## 2026-12-12 21:08:23  ·  session `6fbf9679`
+
+````text
+
+
+<pasted_content id="663c">
+Phase 5b: search plus a UX polish round. Keep everything calm, minimal and consistent
+with the existing design. Start in plan mode.
+
+1. Header actions: compact icon buttons that expand on CLICK (not hover), for touch and
+   simplicity.
+   - Search (magnifier): expands into an input; typing shows up to ~10 results in a
+     dropdown under it (status icon, name, status pill). Debounce ~200 ms; hint until 3+
+     characters; arrows move, Enter opens the job's details page, Esc clears/closes.
+     ⌘K (Mac) / Ctrl K (elsewhere) and "/" (when not typing in an input) open it.
+     Tooltip shows the shortcut. Loading, no-results and error states.
+   - Create (plus): expands into "New job name" input; Enter creates; validation error
+     shown under it; stays open while focused or non-empty; collapses on outside click
+     or Esc when empty.
+   - Smooth width animation (~200 ms), off under prefers-reduced-motion. Accessible names
+     ("Search jobs", "Create job"), focus moves into the input on expand. Works at 375px.
+   - Empty list state gets a visible "Create your first job" button that opens Create.
+   - Library for the search dropdown: evaluate `cmdk` vs building on Radix; check peer
+     deps against our React version; propose one in the plan for approval.
+
+2. Toasts: replace the hand-built toasts with Sonner (approved if it supports our React
+   version; check first). Stacked "deck" style, newest in front, fan out on hover,
+   bottom-right, auto-dismiss ~4 s. All toasts the same fixed width; long job names
+   truncate with an ellipsis (full name in the accessible text). Keep the single
+   announcement per action (no duplicate live-region announcements). Remove the old
+   toast code. Also investigate the 1-in-25 missing toast from 5a and log the outcome.
+
+3. Row actions: replace the trash button and red inline confirm with a "⋯" menu
+   (same Radix menu style as the status menu), aria-label "Actions for {name}", items:
+   "Open details", "Delete…". "Delete…" opens a small confirmation dialog ("Delete {name}?
+   This also deletes its status history." Cancel / Delete), using Radix AlertDialog
+   (approved if compatible). Same ⋯ menu on the details page. Remove the old inline
+   confirm code.
+
+4. Multi-select status filter: chips toggle; several can be on; "All" when none is
+   selected; selecting all five resets to All. URL ?status=PENDING,RUNNING. Backend
+   accepts a comma-separated list (validated, 400 on unknown values) and filters with
+   IN. Empty state wording like "No pending or running jobs".
+
+5. Row information (calm, still compact):
+   - Second line under the name, small and grey: "#{id} · created {relative time}".
+   - Status time phrase, no column header: "Running for 2h 14m", "Pending for 4m",
+     "Completed 3h ago", "Failed 1d ago", "Cancelled 5m ago" (same wording style as the
+     details timeline).
+   - This needs the time of the last status change in the list response without extra
+     queries. Propose the approach (e.g. a denormalized status_changed_at set by
+     set_job_status, with a migration and backfill) and explain the trade-off.
+
+6. Search speed: add a pg_trgm trigram index in a migration that matches the SQL Django
+   actually generates for icontains (EXPLAIN the real query; adjust query or index if
+   needed, and explain which).
+
+7. Also: remove the Vite chunk-size warning properly (lazy-load the details and 404
+   routes), not by raising the limit.
+
+8. Performance: in the jobdash-perf stack at 1,000,000 jobs, measure search (common,
+   rare, no match), multi-status filters (two common, two rare), and write costs after
+   the new indexes/fields. Update the README numbers and trade-offs.
+
+9. Tests: update existing E2E tests for the new controls (expand-to-create, ⋯ menu +
+   dialog delete); add E2E for search (click, ⌘K, "/", arrows + Enter → details, Esc),
+   multi-select filtering, the status time phrase, and the empty-state button. Backend
+   tests for multi-status filtering, search, and status_changed_at (or the chosen
+   approach). Run the suite 5 times in a row, then make test twice; mutation-check the
+   new tests.
+
+Screenshots at 1280px and 375px: collapsed and expanded header, search results,
+create error, toast deck, ⋯ menu, delete dialog, multi-select, rows. Look at them and
+fix anything off. Build, lint, typecheck, make test-backend, commit in small steps,
+update CLAUDE.md and add a Phase 5b section to docs/ai-log.md.
+</pasted_content id="663c">
+
+````
+
+## 2026-12-12 22:41:15  ·  session `6fbf9679`
+
+````text
+<task-notification>
+<task-id>b36yy6j7e</task-id>
+<tool-use-id>toolu_01VPgZ2bD7kKaZzUqxfS4Xei</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/6fbf9679-9921-4eb8-b3cf-0702efb09c37/tasks/b36yy6j7e.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the six search mutations in the background" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-12 22:48:43  ·  session `6fbf9679`
+
+````text
+<task-notification>
+<task-id>bmxmicgr2</task-id>
+<tool-use-id>toolu_01B5r5ibhPeTLQJ2szxTDH7P</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/6fbf9679-9921-4eb8-b3cf-0702efb09c37/tasks/bmxmicgr2.output</output-file>
+<status>completed</status>
+<summary>Background command "Run six more mutations in the background" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-12 22:56:06  ·  session `6fbf9679`
+
+````text
+<task-notification>
+<task-id>bmrw0an9a</task-id>
+<tool-use-id>toolu_01SdYyJYNXHp16aYeFMJnuFu</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/6fbf9679-9921-4eb8-b3cf-0702efb09c37/tasks/bmrw0an9a.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the final checks in the background" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-13 00:05:50  ·  session `6fbf9679`
+
+````text
+
+
+<pasted_content id="663c">
+Follow-up design change (my decisions, log them in the Phase 5b section):
+
+1. Header layout:
+   - Header: logo + "Job Management Dashboard" on the left; an always-visible search bar
+     on the right ("Search jobs…" with the ⌘K / Ctrl K hint inside it). No expanding
+     icon for search any more. Clicking the bar or the shortcuts focus it; results
+     dropdown and keyboard behaviour stay exactly as now.
+   - Remove the + from the header. Instead, put a quiet outlined "New job" button (plus
+     icon + text) at the right end of the toolbar row, after the sort menu.
+   - Clicking "New job" reveals a full-width create row under the toolbar (input +
+     "Create" button), sliding open smoothly (~300 ms ease-out, off under
+     prefers-reduced-motion). Same validation, errors and behaviour as now: focus moves
+     into the input; Enter creates; it stays open while focused or non-empty; Esc closes
+     only when empty. "Create your first job" opens this same row.
+   - No blue filled buttons in the header or toolbar. Blue stays a small accent (focus
+     rings, links, Running status).
+   - Remove the old expanding-icon code and styles; no dead code.
+   - At 375px: the search bar can shrink, the toolbar wraps neatly, and "New job" stays
+     easy to reach.
+
+2. Logo: use lucide's Layers (stack) icon in black (the primary text colour) next to the
+   title, instead of the chip. Update the favicon to match: a black rounded tile with a
+   white stack icon (it must stay visible on both light and dark browser tabs).
+   Keep the title text "Job Management Dashboard" unchanged (a test checks it).
+
+Update the E2E tests for the new create location and search bar, run the suite 5 times
+in a row and make test twice, retake the 1280px and 375px screenshots (header, toolbar
+with New job, create row open with an error, search results) and fix anything off.
+Build, lint, typecheck, commit, update CLAUDE.md and the Phase 5b log.
+</pasted_content id="663c">
+
+````
+
+## 2026-12-13 00:14:07  ·  session `6fbf9679`
+
+````text
+<task-notification>
+<task-id>bumlnjs8z</task-id>
+<tool-use-id>toolu_01USykyUfAvnB5hie2MXm22P</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/6fbf9679-9921-4eb8-b3cf-0702efb09c37/tasks/bumlnjs8z.output</output-file>
+<status>completed</status>
+<summary>Background command "Build the throwaway E2E image in the background" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-13 00:31:13  ·  session `6fbf9679`
+
+````text
+<task-notification>
+<task-id>bg1s0pmvy</task-id>
+<tool-use-id>toolu_01UJxXPYzUZWC4fNQMziqnr3</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/6fbf9679-9921-4eb8-b3cf-0702efb09c37/tasks/bg1s0pmvy.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the final checks in the background" completed (exit code 0)</summary>
+</task-notification>
+````
