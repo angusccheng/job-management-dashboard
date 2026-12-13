@@ -1414,7 +1414,8 @@ which is already compressed (`Content-Encoding: gzip` on the bundle).
 - **The test packages are installed in the frontend's build stage,** because `npm ci` installs dev
   dependencies. The first build takes a little longer; the served image is unchanged.
 - **`make test` publishes no port** unless `KEEP_STACK=1`, so there is no URL to open during a run.
-- **`STARTUP_TIMEOUT` is 300 s,** generous for a first build on a slow machine.
+- **`STARTUP_TIMEOUT` is 300 s.** It covers only starting the stack (and pulling the `postgres` image the
+  first time): the images are built in an earlier, untimed step, so a slow first build can't trip it.
 - **README trade-offs I drafted:** no sign-in, no live updates, and HTML errors from outside DRF. Check you
   agree with them.
 

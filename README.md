@@ -316,7 +316,8 @@ Model: **TODO (author)**.
   conventions, and a definition of done.
 - The work went in phases, from a prompt playbook ([`docs/prompts.md`](docs/prompts.md)). Phase 0 was a
   walking skeleton: a fresh clone passing `make test` with one trivial test, before any features.
-- Every phase after that started in plan mode. I read and corrected each plan before any code was written.
+- Every phase after that started in plan mode. I read each plan before any code was written, and
+  corrected it where needed.
 - Claude Code had to paste real command output before calling anything done, test each new check by
   breaking the code on purpose, commit in small steps, and never push.
 - At the end of each phase it wrote what it did, what it got wrong, and what was left unverified to

@@ -451,17 +451,17 @@ filter. The tests assert this with `assertNumQueries(1)`.
 
 ## 12. Definition of done
 
-- [ ] Fresh clone → `make test` passes, **twice in a row**, and fails loudly when a test fails.
+- [x] Fresh clone → `make test` passes, **twice in a row**, and fails loudly when a test fails.
 - [ ] `make build`, `make up` (app on http://localhost:3000), `make stop` and `make clean` all work.
-- [ ] All core requirements: models, 4 endpoints, auto PENDING, status history rows, cascade
+- [x] All core requirements: models, 4 endpoints, auto PENDING, status history rows, cascade
       delete, Postgres, list, create, update status, delete, error handling, client validation,
       dynamic UI, styling.
-- [ ] Backend and frontend unit tests pass (`make test-backend`, `make test-frontend`).
+- [x] Backend and frontend unit tests pass (`make test-backend`, `make test-frontend`).
       TypeScript compiles with no errors. Lint is clean (`make lint`).
 - [ ] README has: setup/run/test steps, architecture, API summary, **performance
       considerations**, trade-offs and what I'd do next, **time spent**, **AI usage and prompt
       engineering write-up**.
-- [ ] No secrets, `.env`, `node_modules`, build output or `docs/assignment.pdf` committed.
+- [x] No secrets, `.env`, `node_modules`, build output or `docs/assignment.pdf` committed.
 
 ## 13. Known pitfalls (check these)
 
