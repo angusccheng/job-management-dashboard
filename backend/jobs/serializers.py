@@ -2,7 +2,7 @@ from typing import Any
 
 from rest_framework import serializers
 
-from .models import Job, StatusType
+from .models import Job, JobStatus, StatusType
 
 NAME_MAX_LENGTH = Job._meta.get_field("name").max_length
 
@@ -13,6 +13,15 @@ class JobSerializer(serializers.ModelSerializer):
     class Meta:
         model = Job
         fields = ["id", "name", "current_status", "created_at", "updated_at"]
+        read_only_fields = fields
+
+
+class JobStatusSerializer(serializers.ModelSerializer):
+    """One entry of a job's status history."""
+
+    class Meta:
+        model = JobStatus
+        fields = ["id", "status_type", "timestamp"]
         read_only_fields = fields
 
 

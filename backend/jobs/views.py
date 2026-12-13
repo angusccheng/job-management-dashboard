@@ -4,7 +4,7 @@ from typing import Any
 from django.db import DatabaseError, connection
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -14,7 +14,12 @@ from . import services
 from .filters import JobFilter
 from .models import Job
 from .pagination import JobKeysetPagination
-from .serializers import JobCreateSerializer, JobSerializer, JobUpdateSerializer
+from .serializers import (
+    JobCreateSerializer,
+    JobSerializer,
+    JobStatusSerializer,
+    JobUpdateSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -64,3 +69,9 @@ class JobViewSet(viewsets.ModelViewSet):
             # Deleted between get_object() and the locked re-read in the service.
             raise NotFound() from None
         return Response(JobSerializer(job).data)
+
+    @action(detail=True, methods=["get"])
+    def statuses(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """The job's status history, newest first (JobStatus's default ordering)."""
+        history = self.get_object().statuses.all()
+        return Response(JobStatusSerializer(history, many=True).data)

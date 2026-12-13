@@ -23,6 +23,10 @@ def detail_url(job_id: int) -> str:
     return reverse("job-detail", args=[job_id])
 
 
+def statuses_url(job_id: int) -> str:
+    return reverse("job-statuses", args=[job_id])
+
+
 class CreateJobApiTests(JobAssertions, APITestCase):
     def test_create_returns_201_with_pending_job_and_status_row(self) -> None:
         response = self.client.post(LIST_URL, {"name": "Fluid Dynamics Simulation"}, format="json")
@@ -165,6 +169,67 @@ class DeleteJobApiTests(APITestCase):
         self.assertEqual(
             self.client.delete(detail_url(999_999)).status_code, status.HTTP_404_NOT_FOUND
         )
+
+
+class JobStatusesApiTests(APITestCase):
+    def setUp(self) -> None:
+        self.job = services.create_job("Protein Folding")
+
+    def test_history_is_newest_first(self) -> None:
+        services.set_job_status(self.job, StatusType.RUNNING)
+        services.set_job_status(self.job, StatusType.FAILED)
+        other_job = services.create_job("Other job")
+        services.set_job_status(other_job, StatusType.CANCELLED)
+
+        response = self.client.get(statuses_url(self.job.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertEqual([e["status_type"] for e in body], ["FAILED", "RUNNING", "PENDING"])
+        self.assertEqual(set(body[0]), {"id", "status_type", "timestamp"})
+        self.assertTrue(body[0]["timestamp"].endswith("Z"), body[0]["timestamp"])  # ISO-8601 UTC
+
+    def test_order_follows_the_timestamp_and_id_breaks_ties(self) -> None:
+        now = timezone.now()
+        # Created in this order, so ids and timestamps disagree about which is newest.
+        newest, older, tied_with_older = [
+            JobStatus.objects.create(job=self.job, status_type=StatusType.RUNNING, timestamp=when)
+            for when in (
+                now + timedelta(hours=2),
+                now + timedelta(hours=1),
+                now + timedelta(hours=1),
+            )
+        ]
+        initial = self.job.statuses.get(status_type=StatusType.PENDING)
+
+        body = self.client.get(statuses_url(self.job.pk)).json()
+
+        self.assertEqual(
+            [e["id"] for e in body], [newest.pk, tied_with_older.pk, older.pk, initial.pk]
+        )
+
+    def test_missing_job_is_404(self) -> None:
+        response = self.client.get(statuses_url(999_999))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_history_is_read_only(self) -> None:
+        response = self.client.post(
+            statuses_url(self.job.pk), {"status_type": "RUNNING"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.job.statuses.count(), 1)
+
+    def test_query_count_does_not_grow_with_the_history(self) -> None:
+        for changes, entries in ((0, 1), (30, 31)):
+            with self.subTest(entries=entries):
+                for _ in range(changes):
+                    services.set_job_status(self.job, StatusType.RUNNING)
+
+                with self.assertNumQueries(2):  # the job (for the 404), then its history
+                    response = self.client.get(statuses_url(self.job.pk))
+                self.assertEqual(len(response.json()), entries)
 
 
 class ListJobsApiTests(JobAssertions, APITestCase):
