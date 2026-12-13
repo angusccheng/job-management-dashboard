@@ -24,12 +24,12 @@ function searchField(page: Page) {
   return page.getByRole("combobox", { name: "Search jobs", exact: true });
 }
 
-function searchButton(page: Page) {
-  return page.getByRole("button", { name: "Search jobs", exact: true });
+function resultList(page: Page) {
+  return page.getByRole("listbox", { name: "Search results" });
 }
 
 function result(page: Page, name: string) {
-  return page.getByRole("listbox", { name: "Search results" }).getByRole("option", { name });
+  return resultList(page).getByRole("option", { name });
 }
 
 function isSearchRequest(url: URL): boolean {
@@ -43,7 +43,7 @@ test("finds jobs by name, and the keyboard opens the one chosen", async ({ page,
   const newer = await createJobViaApi(request, name);
   await page.goto("/?status=PENDING");
 
-  await searchButton(page).click();
+  await searchField(page).click();
   await expect(searchField(page)).toBeFocused();
   const searchRequest = page.waitForRequest((r) => isSearchRequest(new URL(r.url())));
   await searchField(page).fill(name);
@@ -51,7 +51,7 @@ test("finds jobs by name, and the keyboard opens the one chosen", async ({ page,
   const url = new URL((await searchRequest).url());
   expect(url.searchParams.get("search")).toBe(name);
   expect(url.searchParams.get("page_size")).toBe("10");
-  const options = page.getByRole("listbox", { name: "Search results" }).getByRole("option");
+  const options = resultList(page).getByRole("option");
   await expect(options).toHaveCount(2);
   await expect(options.first()).toHaveAttribute("aria-selected", "true");
 
@@ -61,7 +61,8 @@ test("finds jobs by name, and the keyboard opens the one chosen", async ({ page,
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`/jobs/${older.id}`);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-  await expect(searchField(page)).toHaveCount(0);
+  await expect(resultList(page)).toHaveCount(0);
+  await expect(searchField(page)).toHaveValue("");
 
   // Search from a job's page keeps that page's way back, to the Pending list.
   await page.keyboard.press("ControlOrMeta+K");
@@ -78,7 +79,8 @@ test("opens with its shortcuts, and Escape clears, then closes", async ({ page }
   await page.keyboard.press("ControlOrMeta+K");
   await expect(searchField(page)).toBeFocused();
   await searchField(page).fill("ab");
-  await expect(page.getByText("Type at least 3 characters to search job names.")).toBeVisible();
+  const hint = page.getByText("Type at least 3 characters to search job names.");
+  await expect(hint).toBeVisible();
   // Home and End move the cursor, as in any field.
   await page.keyboard.press("Home");
   await page.keyboard.type("x");
@@ -86,24 +88,33 @@ test("opens with its shortcuts, and Escape clears, then closes", async ({ page }
 
   await page.keyboard.press("Escape");
   await expect(searchField(page)).toHaveValue("");
+  await expect(hint).toBeVisible();
+  // The second Escape closes the results. Focus stays in the bar, and typing reopens them.
   await page.keyboard.press("Escape");
-  await expect(searchField(page)).toHaveCount(0);
-  await expect(searchButton(page)).toBeFocused();
+  await expect(resultList(page)).toHaveCount(0);
+  await expect(searchField(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(searchField(page)).toBeFocused();
+  await page.keyboard.type("x");
+  await expect(hint).toBeVisible();
+  await expect(searchField(page)).toHaveAttribute("aria-expanded", "true");
 
-  // "/" opens it, except while typing: in the job name field, it is just a slash.
+  // "/" opens it from elsewhere, except while typing: in the job name field, it is a slash.
+  await page.keyboard.press("Tab");
+  await expect(resultList(page)).toHaveCount(0);
+  await expect(searchField(page)).toHaveValue("");
   await page.keyboard.press("/");
   await expect(searchField(page)).toBeFocused();
-  await expect(searchField(page)).toHaveValue("");
+  await expect(hint).toBeVisible();
   await openCreateForm(page);
-  await expect(searchField(page)).toHaveCount(0);
+  await expect(resultList(page)).toHaveCount(0);
   await page.keyboard.press("/");
   await expect(jobNameInput(page)).toHaveValue("/");
-  await expect(searchField(page)).toHaveCount(0);
+  await expect(resultList(page)).toHaveCount(0);
 });
 
 test("says when nothing matches", async ({ page }) => {
   await page.goto("/");
-  await searchButton(page).click();
+  await searchField(page).click();
   const word = uniqueWord();
   await searchField(page).fill(word);
   await expect(page.getByText(`No jobs match “${word}”.`)).toBeVisible();
@@ -114,7 +125,7 @@ test("a failed search shows an error, and Retry recovers", async ({ page, reques
   await page.route(isSearchRequest, (route) => route.fulfill(SERVER_ERROR));
   await page.goto("/");
 
-  await searchButton(page).click();
+  await searchField(page).click();
   await searchField(page).fill(job.name);
   // The app retries a failed read once by itself before showing the error.
   await expect(page.getByText("Couldn't search.", { exact: false })).toBeVisible();
@@ -142,12 +153,12 @@ test("Enter waits for the results of what was typed", async ({ page, request }) 
     },
   );
   await page.goto("/");
-  await searchButton(page).click();
+  await searchField(page).click();
   await searchField(page).fill(word);
   await expect(result(page, second.name)).toHaveAttribute("aria-selected", "true");
 
   await searchField(page).fill(`${word} alpha`);
-  await expect(page.getByRole("listbox", { name: "Search results" })).toHaveAttribute(
+  await expect(resultList(page)).toHaveAttribute(
     "data-stale",
     "true",
   );

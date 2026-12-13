@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   chooseStatus,
-  createButton,
   createJobViaApi,
   deleteDialog,
   deleteJob,
@@ -9,6 +8,7 @@ import {
   jobNameInput,
   jobRow,
   JOBS_PATH,
+  newJobButton,
   openCreateForm,
   rowButton,
   statusButton,
@@ -59,13 +59,14 @@ test.describe("creating a job", () => {
     await expect(statusButton(page, name)).toHaveText("Pending");
   });
 
-  test("the + button opens an empty field without submitting it", async ({ page }) => {
+  test("New job opens an empty field without submitting it", async ({ page }) => {
     const createRequests = recordRequests(page, "POST", JOBS_PATH);
     await page.goto("/");
+    await expect(jobNameInput(page)).toBeHidden();
 
-    // A double-click, as on a desktop icon: the second click must not submit the empty field.
-    await createButton(page).dblclick();
-    await expect(createButton(page)).toHaveAttribute("aria-expanded", "true");
+    // A double-click, as on a desktop icon: the second click neither closes nor submits it.
+    await newJobButton(page).dblclick();
+    await expect(newJobButton(page)).toHaveAttribute("aria-expanded", "true");
     await expect(jobNameInput(page)).toBeFocused();
     await expect(jobNameInput(page)).not.toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("alert")).toHaveCount(0);
@@ -78,10 +79,11 @@ test.describe("creating a job", () => {
     await expect(jobNameInput(page)).toHaveValue("");
     await expect(jobNameInput(page)).toBeFocused();
 
-    // Escape closes it once it is empty, and focus goes back to +.
+    // Escape closes it once it is empty, and focus goes back to New job.
     await jobNameInput(page).press("Escape");
     await expect(jobNameInput(page)).toBeHidden();
-    await expect(createButton(page)).toBeFocused();
+    await expect(newJobButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(newJobButton(page)).toBeFocused();
     expect(createRequests).toEqual([{ name }]);
   });
 
@@ -105,29 +107,39 @@ test.describe("creating a job", () => {
     await expect(jobNameInput(page)).toHaveValue("Half typed");
   });
 
-  test("search and create take turns in the header, and a half-typed name waits", async ({
+  test("a half-typed name stays, and an empty field closes on a click elsewhere", async ({
     page,
+    request,
   }) => {
+    const job = await createJobViaApi(request);
     await page.goto("/");
-    const searchButton = page.getByRole("button", { name: "Search jobs", exact: true });
     const search = page.getByRole("combobox", { name: "Search jobs", exact: true });
+    const outside = { position: { x: 10, y: 400 } };
 
-    // One click is enough, also when an empty Create is in the way.
+    // A draft survives Escape, a search and a click elsewhere.
     await openCreateForm(page);
-    await searchButton.click();
-    await expect(search).toBeFocused();
-    await expect(jobNameInput(page)).toBeHidden();
-
-    await createButton(page).click();
     await jobNameInput(page).fill("Half typed");
-    await searchButton.click();
-    await expect(search).toBeFocused();
+    await jobNameInput(page).press("Escape");
+    await expect(jobNameInput(page)).toBeFocused();
+    await search.click();
+    await search.fill(job.name);
+    await expect(page.getByRole("option", { name: job.name })).toBeVisible();
+    await page.locator("body").click(outside);
+    await expect(page.getByRole("listbox", { name: "Search results" })).toHaveCount(0);
+    await expect(jobNameInput(page)).toBeVisible();
+    await expect(jobNameInput(page)).toHaveValue("Half typed");
+
+    // Empty, it closes.
+    await jobNameInput(page).fill("");
+    await page.locator("body").click(outside);
     await expect(jobNameInput(page)).toBeHidden();
 
-    await createButton(page).click();
-    await expect(search).toHaveCount(0);
-    await expect(jobNameInput(page)).toBeFocused();
-    await expect(jobNameInput(page)).toHaveValue("Half typed");
+    // Without motion it closes at once, and everything below it moves up. A click on a job must
+    // still open that job: the row may only close once the click has landed.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openCreateForm(page);
+    await jobRow(page, job.name).getByRole("link", { name: job.name, exact: true }).click();
+    await expect(page).toHaveURL(`/jobs/${job.id}`);
   });
 
   const invalidNames = [

@@ -8,9 +8,7 @@ interface IconButtonProps extends Omit<ComponentProps<"button">, "children" | "a
   label: string;
   /** Short visible hint on hover and keyboard focus. */
   tooltip?: string;
-  /** Below for buttons at the top of the page, where there is no room above. */
-  tooltipSide?: "top" | "bottom";
-  variant?: "plain" | "primary" | "delete";
+  variant?: "plain" | "delete";
   /** Replaces the icon with a spinner. Does not disable the button. */
   isLoading?: boolean;
 }
@@ -19,7 +17,6 @@ export function IconButton({
   icon,
   label,
   tooltip,
-  tooltipSide = "top",
   variant = "plain",
   isLoading = false,
   ...props
@@ -39,7 +36,7 @@ export function IconButton({
       </button>
       {/* Hidden from screen readers, because the label already says it. */}
       {tooltip && (
-        <span className={styles.tooltip} data-side={tooltipSide} aria-hidden="true">
+        <span className={styles.tooltip} aria-hidden="true">
           {tooltip}
         </span>
       )}

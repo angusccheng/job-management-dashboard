@@ -1,0 +1,76 @@
+/* Slides open and shut by growing its one grid row. Closing hides it only once it has slid shut;
+   opening shows it at once, so that focus can move into the field straight away. */
+.row {
+  display: grid;
+  grid-template-rows: 0fr;
+  /* Room for the field's focus ring, which the clip below would cut off. */
+  margin-inline: -0.25rem;
+  visibility: hidden;
+  transition:
+    grid-template-rows 300ms ease-out,
+    visibility 0s linear 300ms;
+}
+
+.row[data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 300ms ease-out;
+}
+
+/* clip, not hidden: a hidden overflow can scroll, and focus would scroll it. */
+.clip {
+  min-height: 0;
+  overflow: clip;
+}
+
+.form {
+  padding: 0.25rem 0.25rem var(--space-3);
+}
+
+.fields {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  /* At least 16px, or iOS zooms the page when the field gets focus. */
+  font-size: 1rem;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.input:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
+}
+
+.error {
+  margin-top: var(--space-2);
+  color: var(--color-danger);
+  font-size: var(--text-md);
+}
+
+.spinner {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

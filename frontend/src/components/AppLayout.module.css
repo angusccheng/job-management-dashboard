@@ -1,4 +1,4 @@
-/* Stays at the top, so search and create are always at hand. Below the menus (z-index 10), so a
+/* Stays at the top, so search is always at hand. Below the menus (z-index 10), so a
    menu that opens upwards near the top isn't cut off. */
 .header {
   position: sticky;
@@ -19,6 +19,7 @@
   composes: container;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-4);
   height: var(--header-height);
 }
@@ -52,15 +53,6 @@
   white-space: nowrap;
 }
 
-.actions {
-  display: flex;
-  flex: 1;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 .main {
   composes: container;
   padding-block: var(--space-8) var(--space-16);
@@ -76,12 +68,16 @@
     gap: var(--space-2);
   }
 
-  .actions {
-    gap: var(--space-1);
+  /* Two lines rather than cut off, next to the search bar. */
+  .titleText {
+    line-height: 1.2;
+    white-space: normal;
+    text-wrap: balance;
   }
 
-  /* While search or create is open, the title makes room for it. The link keeps its name. */
-  .header[data-open] .titleText {
+  /* While the search's results are open, the title makes room for them. The link keeps its
+     name. */
+  .bar:has([data-open]) .titleText {
     position: absolute;
     width: 1px;
     height: 1px;

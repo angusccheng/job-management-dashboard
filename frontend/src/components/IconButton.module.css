@@ -32,15 +32,6 @@
   color: var(--color-text);
 }
 
-.button[data-variant="primary"] {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.button[data-variant="primary"]:hover {
-  background: var(--color-accent-hover);
-}
-
 .button[data-variant="delete"]:hover {
   background: var(--color-danger-bg);
   color: var(--color-danger);
@@ -81,11 +72,6 @@
   transition:
     opacity var(--transition),
     visibility var(--transition);
-}
-
-.tooltip[data-side="bottom"] {
-  top: calc(100% + 0.375rem);
-  bottom: auto;
 }
 
 .button:focus-visible + .tooltip {

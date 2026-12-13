@@ -34,24 +34,22 @@ export function jobNameInput(page: Page): Locator {
   return page.getByRole("textbox", { name: "Job name", exact: true });
 }
 
-/** The header's + button. It opens the name field, and then creates the job. */
-export function createButton(page: Page): Locator {
-  return page.getByRole("button", { name: "Create job", exact: true });
+/** The toolbar's New job button. It opens the create row, or moves focus back into it. */
+export function newJobButton(page: Page): Locator {
+  return page.getByRole("button", { name: "New job", exact: true });
 }
 
-/** Opens the header's Create, unless it is open already. */
+/** Opens the create row and waits for focus in its field. */
 export async function openCreateForm(page: Page): Promise<void> {
-  const button = createButton(page);
-  if ((await button.getAttribute("aria-expanded")) !== "true") {
-    await button.click();
-  }
+  await newJobButton(page).click();
   await expect(jobNameInput(page)).toBeFocused();
 }
 
 export async function submitJobForm(page: Page, name: string): Promise<void> {
   await openCreateForm(page);
   await jobNameInput(page).fill(name);
-  await createButton(page).click();
+  // exact: "Create your first job" would match too.
+  await page.getByRole("button", { name: "Create", exact: true }).click();
 }
 
 /** Scoped to the list, because toasts and the live region also contain names. */

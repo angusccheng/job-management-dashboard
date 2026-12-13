@@ -5,16 +5,15 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { HEADER_ACTION_ATTRIBUTE, useHeaderActions } from "../hooks/useHeaderActions.ts";
 import { SEARCH_LIMIT, SEARCH_MIN_LENGTH, useJobSearch } from "../hooks/useJobSearch.ts";
 import { jobLinkState } from "../utils/listLink.ts";
 import { Button } from "./Button.tsx";
 import styles from "./HeaderSearch.module.css";
-import { IconButton } from "./IconButton.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";
 
@@ -36,20 +35,17 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * The header's search. Its button opens a field that finds jobs by name, newest first, and Enter
- * or a click opens one. ⌘K (Ctrl K) and "/" open it from anywhere, except while a dialog or a
- * menu is open.
+ * The header's search bar. It finds jobs by name, newest first, and Enter or a click opens one.
+ * Its results open on a click in the bar, on typing, and on ⌘K (Ctrl K) or "/" from anywhere,
+ * except while a dialog or a menu is open.
  */
 export function HeaderSearch() {
-  const { openAction, setOpenAction } = useHeaderActions();
-  const isOpen = openAction === "search";
+  const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   // The highlighted result, by job id. Many jobs can share a name.
   const [selected, setSelected] = useState("");
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(isOpen);
   const navigate = useNavigate();
   const location = useLocation();
   const search = useJobSearch(input, isOpen);
@@ -63,28 +59,17 @@ export function HeaderSearch() {
     setSelected(results?.[0] ? String(results[0].id) : "");
   }
 
-  const open = useCallback(() => {
-    if (isOpen) {
-      inputRef.current?.select();
-      inputRef.current?.focus();
-      return;
-    }
-    // Closing leaves the old term behind; a new search starts empty.
-    setInput("");
-    setOpenAction("search");
-  }, [isOpen, setOpenAction]);
-
-  const close = useCallback(() => setOpenAction(null), [setOpenAction]);
-
-  // Focus moves into the field when it opens. When it closes, the field is gone: if focus was in
-  // it, it goes back to the button. A new page moves it on from there (see AppLayout).
-  useEffect(() => {
-    const opened = isOpen && !wasOpen.current;
-    const closed = !isOpen && wasOpen.current;
-    wasOpen.current = isOpen;
-    if (opened) inputRef.current?.focus();
-    if (closed && document.activeElement === document.body) buttonRef.current?.focus();
+  // cmdk always marks its field as expanded, and its own value comes after ours, so the attribute
+  // is set here instead. React leaves it alone afterwards: the value cmdk passes never changes.
+  useLayoutEffect(() => {
+    inputRef.current?.setAttribute("aria-expanded", String(isOpen));
   }, [isOpen]);
+
+  // Closing leaves an empty bar, ready for the next search.
+  const close = useCallback(() => {
+    setIsOpen(false);
+    setInput("");
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -94,20 +79,21 @@ export function HeaderSearch() {
       // A dialog or a menu has the keyboard: its keys are its own.
       if (document.querySelector('[role="alertdialog"], [role="dialog"], [role="menu"]')) return;
       event.preventDefault();
-      open();
+      setIsOpen(true);
+      inputRef.current?.focus();
+      // Typing then replaces the term, if there is one.
+      inputRef.current?.select();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+  }, []);
 
   // A click anywhere else closes it. So does moving focus out with the keyboard, but not leaving
   // the window: coming back should find the search as it was.
   useEffect(() => {
     if (!isOpen) return;
     function handlePointerDown(event: PointerEvent) {
-      const target = event.target;
-      if (!(target instanceof Element) || target.closest(`[${HEADER_ACTION_ATTRIBUTE}]`)) return;
-      close();
+      if (event.target instanceof Node && !wrapperRef.current?.contains(event.target)) close();
     }
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
@@ -123,13 +109,19 @@ export function HeaderSearch() {
     void navigate(`/jobs/${id}`, { state: jobLinkState(location) });
   }
 
+  function handleChange(value: string) {
+    setInput(value);
+    setIsOpen(true);
+  }
+
   function handleKeyDown(event: ReactKeyboardEvent) {
     // While the results are for an earlier term, Enter could open a job the user hasn't seen.
     if (event.key === "Enter" && !search.isCurrent) event.preventDefault();
   }
 
   function handleInputKeyDown(event: ReactKeyboardEvent) {
-    if (event.key === "Escape") {
+    // Clears the term, then closes the results. Focus stays in the bar, where typing reopens them.
+    if (event.key === "Escape" && isOpen) {
       event.preventDefault();
       if (input !== "") {
         setInput("");
@@ -142,30 +134,12 @@ export function HeaderSearch() {
     if (event.key === "Home" || event.key === "End") event.stopPropagation();
   }
 
-  if (!isOpen) {
-    return (
-      <div className={styles.search} data-header-action>
-        <IconButton
-          ref={buttonRef}
-          icon={Search}
-          label="Search jobs"
-          tooltip={`Search ${SHORTCUT_LABEL}`}
-          tooltipSide="bottom"
-          aria-expanded={false}
-          aria-keyshortcuts={IS_MAC ? "Meta+K /" : "Control+K /"}
-          onClick={open}
-        />
-      </div>
-    );
-  }
-
   const status = searchStatus(search);
   return (
     <div
       ref={wrapperRef}
       className={styles.search}
-      data-header-action
-      data-open
+      data-open={isOpen || undefined}
       onBlur={handleBlur}
     >
       <Command
@@ -182,50 +156,60 @@ export function HeaderSearch() {
           <Command.Input
             ref={inputRef}
             className={styles.input}
-            placeholder="Search jobs"
+            placeholder="Search jobs…"
             enterKeyHint="go"
+            aria-keyshortcuts={IS_MAC ? "Meta+K /" : "Control+K /"}
             value={input}
-            onValueChange={setInput}
+            onValueChange={handleChange}
+            onClick={() => setIsOpen(true)}
             onKeyDown={handleInputKeyDown}
           />
-          {search.isFetching && (
+          {search.isFetching ? (
             <LoaderCircle className={styles.spinner} size={16} aria-hidden="true" />
+          ) : (
+            input === "" && (
+              <kbd className={styles.shortcut} aria-hidden="true">
+                {SHORTCUT_LABEL}
+              </kbd>
+            )
           )}
         </div>
-        {/* Clicks in here must not take focus from the field, or the search would close. */}
-        <div className={styles.panel} onMouseDown={(event) => event.preventDefault()}>
-          <p className={status.isVisible ? styles.message : "visually-hidden"} aria-live="polite">
-            {status.text}
-          </p>
-          {search.error && search.isLongEnough && (
-            <div className={styles.retry}>
-              <Button onClick={search.retry}>Retry</Button>
-            </div>
-          )}
-          <Command.List
-            className={styles.list}
-            label="Search results"
-            data-stale={(results && !search.isCurrent) || undefined}
-          >
-            {results?.map((job) => (
-              <Command.Item
-                key={job.id}
-                value={String(job.id)}
-                className={styles.item}
-                onSelect={() => openJob(job.id)}
-              >
-                <StatusIcon status={job.current_status} />
-                <span className={styles.name}>{job.name}</span>
-                <StatusBadge status={job.current_status} />
-              </Command.Item>
-            ))}
-          </Command.List>
-          {results && search.hasMore && (
-            <p className={styles.more}>
-              Showing the {SEARCH_LIMIT} newest matches. Keep typing to narrow them down.
+        {isOpen && (
+          // Clicks in here must not take focus from the field, or the search would close.
+          <div className={styles.panel} onMouseDown={(event) => event.preventDefault()}>
+            <p className={status.isVisible ? styles.message : "visually-hidden"} aria-live="polite">
+              {status.text}
             </p>
-          )}
-        </div>
+            {search.error && search.isLongEnough && (
+              <div className={styles.retry}>
+                <Button onClick={search.retry}>Retry</Button>
+              </div>
+            )}
+            <Command.List
+              className={styles.list}
+              label="Search results"
+              data-stale={(results && !search.isCurrent) || undefined}
+            >
+              {results?.map((job) => (
+                <Command.Item
+                  key={job.id}
+                  value={String(job.id)}
+                  className={styles.item}
+                  onSelect={() => openJob(job.id)}
+                >
+                  <StatusIcon status={job.current_status} />
+                  <span className={styles.name}>{job.name}</span>
+                  <StatusBadge status={job.current_status} />
+                </Command.Item>
+              ))}
+            </Command.List>
+            {results && search.hasMore && (
+              <p className={styles.more}>
+                Showing the {SEARCH_LIMIT} newest matches. Keep typing to narrow them down.
+              </p>
+            )}
+          </div>
+        )}
       </Command>
     </div>
   );

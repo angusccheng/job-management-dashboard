@@ -11,9 +11,8 @@
   --color-border: #e8eaed;
   --color-border-input: #858d98;
 
-  /* The one accent: primary button, focus ring and running jobs. */
+  /* The one accent, used sparingly: focus rings and running jobs. No filled blue buttons. */
   --color-accent: #0b5fd8;
-  --color-accent-hover: #094fb5;
   --color-on-accent: #ffffff;
 
   --color-danger: #b3202b;

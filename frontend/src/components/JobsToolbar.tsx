@@ -1,4 +1,5 @@
-import { ArrowUpDown, ChevronDown } from "lucide-react";
+import { ArrowUpDown, ChevronDown, Plus } from "lucide-react";
+import type { Ref } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   DEFAULT_ORDERING,
@@ -19,8 +20,21 @@ const ORDERING_OPTIONS = JOB_ORDERINGS.map((ordering) => ({
   label: ORDERING_LABELS[ordering],
 }));
 
-/** Status filter and sort order. Both live in the URL, so a view can be reloaded and shared. */
-export function JobsToolbar({ params }: { params: JobListParams }) {
+interface JobsToolbarProps {
+  params: JobListParams;
+  /** New job opens the create row below the toolbar. */
+  newJobRef: Ref<HTMLButtonElement>;
+  isCreateOpen: boolean;
+  createRowId: string;
+  onNewJob: () => void;
+}
+
+/**
+ * Status filter and sort order, then New job. Filter and sort live in the URL, so a view can be
+ * reloaded and shared.
+ */
+export function JobsToolbar(props: JobsToolbarProps) {
+  const { params, newJobRef, isCreateOpen, createRowId, onNewJob } = props;
   const navigate = useNavigate();
   const ordering = params.ordering ?? DEFAULT_ORDERING;
 
@@ -45,18 +59,33 @@ export function JobsToolbar({ params }: { params: JobListParams }) {
           </Link>
         ))}
       </nav>
-      <RadioMenu
-        options={ORDERING_OPTIONS}
-        value={ordering}
-        onSelect={handleSort}
-        align="end"
-        className={styles.sort}
-        aria-label={`Sort: ${ORDERING_LABELS[ordering]}`}
-      >
-        <ArrowUpDown size={16} aria-hidden="true" />
-        {ORDERING_LABELS[ordering]}
-        <ChevronDown size={14} aria-hidden="true" />
-      </RadioMenu>
+      <div className={styles.actions}>
+        <RadioMenu
+          options={ORDERING_OPTIONS}
+          value={ordering}
+          onSelect={handleSort}
+          align="end"
+          className={styles.button}
+          aria-label={`Sort: ${ORDERING_LABELS[ordering]}`}
+        >
+          <ArrowUpDown size={16} aria-hidden="true" />
+          {ORDERING_LABELS[ordering]}
+          <ChevronDown size={14} aria-hidden="true" />
+        </RadioMenu>
+        {/* Opens the row, or moves focus back into it. Never closes it, so never loses a draft. */}
+        <button
+          ref={newJobRef}
+          type="button"
+          className={styles.button}
+          data-opens-create
+          aria-expanded={isCreateOpen}
+          aria-controls={createRowId}
+          onClick={onNewJob}
+        >
+          <Plus size={16} aria-hidden="true" />
+          New job
+        </button>
+      </div>
     </div>
   );
 }
