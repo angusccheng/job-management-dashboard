@@ -1269,6 +1269,9 @@ No test containers, volumes or networks were left afterwards.
 - **Links in this app aren't blue;** they take the text colour. So blue is only in focus rings, the
   focused field's border and running jobs. Tell me if you want blue links.
 - **Create is outlined like the other buttons,** so there is no filled primary button anywhere now.
+- **The ⌘K / Ctrl K hint inside the bar is hidden on phones, in windows 640px wide or less, and on
+  touch screens** (`pointer: coarse`, which includes touch laptops and iPads with a keyboard). It also
+  goes once there is text, to make room for the spinner. The shortcuts still work everywhere.
 
 ### Left unverified
 
