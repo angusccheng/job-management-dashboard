@@ -19,6 +19,12 @@ export function fetchJobsPage(url: string, signal: AbortSignal): Promise<JobsPag
   return request<JobsPage>(url, { signal });
 }
 
+/** The newest jobs whose name contains the term, at most `limit` of them. */
+export function searchJobs(term: string, limit: number, signal: AbortSignal): Promise<JobsPage> {
+  const query = new URLSearchParams({ search: term, page_size: String(limit) });
+  return request<JobsPage>(`${JOBS_URL}?${query}`, { signal });
+}
+
 export function fetchJob(id: number, signal: AbortSignal): Promise<Job> {
   return request<Job>(`${JOBS_URL}${id}/`, { signal });
 }

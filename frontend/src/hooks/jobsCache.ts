@@ -9,6 +9,8 @@ export const jobsKeys = {
   job: (jobId: number) => ["jobs", "job", jobId] as const,
   detail: (jobId: number) => [...jobsKeys.job(jobId), "detail"] as const,
   statuses: (jobId: number) => [...jobsKeys.job(jobId), "statuses"] as const,
+  /** The header's search. Not a list: the cache rule doesn't touch it. */
+  search: (term: string) => ["jobs", "search", term] as const,
   /** Prefix shared by every mutation of one job. */
   row: (jobId: number) => ["jobs", "row", jobId] as const,
 };

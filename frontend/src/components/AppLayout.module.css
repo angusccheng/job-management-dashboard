@@ -25,7 +25,8 @@
 
 .title {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: var(--text-lg);
   font-weight: 600;
 }
@@ -34,6 +35,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   padding-block: var(--space-1);
   border-radius: var(--radius);
   text-decoration: none;
@@ -42,6 +44,12 @@
 .titleIcon {
   flex: none;
   color: var(--color-accent);
+}
+
+.titleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .actions {
@@ -65,7 +73,11 @@
 
 @media (max-width: 40rem) {
   .bar {
-    gap: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .actions {
+    gap: var(--space-1);
   }
 
   /* While search or create is open, the title makes room for it. The link keeps its name. */

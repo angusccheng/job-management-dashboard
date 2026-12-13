@@ -6,6 +6,7 @@ import { APP_NAME } from "../hooks/usePageTitle.ts";
 import { scrollKey } from "../utils/listLink.ts";
 import styles from "./AppLayout.module.css";
 import { HeaderCreate } from "./HeaderCreate.tsx";
+import { HeaderSearch } from "./HeaderSearch.tsx";
 import { LoadingAnnouncer } from "./LoadingAnnouncer.tsx";
 import { Toaster } from "./Toast.tsx";
 
@@ -53,6 +54,7 @@ export function AppLayout() {
               </Link>
             </Title>
             <div className={styles.actions}>
+              <HeaderSearch />
               <HeaderCreate />
             </div>
           </div>

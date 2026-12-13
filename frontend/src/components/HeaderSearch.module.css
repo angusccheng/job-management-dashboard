@@ -1,0 +1,118 @@
+.search {
+  display: flex;
+  min-width: 0;
+}
+
+.search[data-open] {
+  flex: 0 1 26rem;
+}
+
+.command {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.field {
+  position: relative;
+  /* Grows out of the search button. */
+  animation: grow 200ms ease-out;
+}
+
+.fieldIcon,
+.spinner {
+  position: absolute;
+  top: 50%;
+  color: var(--color-text-muted);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.fieldIcon {
+  left: var(--space-3);
+}
+
+.spinner {
+  right: var(--space-3);
+  animation: spin 1.2s linear infinite;
+}
+
+.input {
+  composes: input from "./HeaderCreate.module.css";
+  padding-inline: calc(var(--space-3) + 16px + var(--space-2)) calc(var(--space-3) + 16px);
+}
+
+/* Over the page, below the field. */
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  left: 0;
+  max-height: calc(100vh - var(--header-height) - var(--space-8));
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-menu);
+}
+
+.message,
+.more {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.more {
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+
+.retry {
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+/* Results for an earlier term, while the new ones load. Enter can't open them. */
+.list[data-stale] {
+  opacity: 0.6;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.item[data-selected="true"] {
+  background: var(--color-control-hover);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .search[data-open] {
+    flex: 1;
+  }
+}
+
+@keyframes grow {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

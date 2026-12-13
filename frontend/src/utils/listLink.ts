@@ -26,6 +26,14 @@ export function listLinkState(location: Location<unknown>): ListLinkState {
   return { listSearch: location.search, listScrollKey: scrollKey(location) };
 }
 
+/**
+ * For links to a job from anywhere, such as search results. From the list, the way back is to that
+ * list; from another job's page, it is the way back that page already had.
+ */
+export function jobLinkState(location: Location<unknown>): Partial<ListLinkState> {
+  return location.pathname === "/" ? listLinkState(location) : readState(location);
+}
+
 /** Where a job's back link goes. If the page was opened directly, that is the default list. */
 export function backToList(location: Location<unknown>) {
   const state = readState(location);
