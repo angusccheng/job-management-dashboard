@@ -4,6 +4,7 @@ import {
   createFailedJobViaApi,
   createJobViaApi,
   filterChip,
+  JOBS_PATH,
   jobRow,
   liveRegionsWith,
   statusButton,
@@ -77,6 +78,39 @@ test("sorting by name survives a reload, and a new job goes to its place", async
 
   await expect(toast(page, `Job created · ${d}`)).toBeVisible();
   await expectOrder(page, prefix, [a, b, c, d]);
+});
+
+test("the list loads the following pages from each page's next link", async ({
+  page,
+  request,
+}) => {
+  // Five jobs at the top of the list (newest first), and pages of two rows instead of 50, so
+  // the last three can only arrive through the cursors in the API's next links.
+  const prefix = `E2E pages ${Date.now()}`;
+  const names = ["1", "2", "3", "4", "5"].map((n) => `${prefix} ${n}`);
+  for (const name of names) {
+    await createJobViaApi(request, name);
+  }
+  const cursorRequests: URL[] = [];
+  await page.route(
+    (url) => url.pathname === JOBS_PATH && !url.searchParams.has("search"),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has("cursor")) {
+        cursorRequests.push(url);
+        return route.fallback();
+      }
+      url.searchParams.set("page_size", "2");
+      return route.fallback({ url: url.toString() });
+    },
+  );
+
+  await page.goto("/");
+
+  await expectOrder(page, prefix, names.toReversed());
+  expect(cursorRequests.length).toBeGreaterThanOrEqual(2);
+  // The links were used as given: the server kept the page size in them.
+  expect(cursorRequests.every((url) => url.searchParams.get("page_size") === "2")).toBe(true);
 });
 
 /** The jobs whose name contains `text`, from top to bottom. */

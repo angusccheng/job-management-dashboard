@@ -123,21 +123,36 @@ test("says when nothing matches", async ({ page }) => {
   await expect(page.getByText(`No jobs match “${word}”.`)).toBeVisible();
 });
 
-test("a failed search shows an error, and Retry recovers", async ({ page, request }) => {
+test("a failed search shows an error, and Retry recovers by click or keyboard", async ({
+  page,
+  request,
+}) => {
   const job = await createFailedJobViaApi(request);
+  const error = page.getByText("Couldn't search.", { exact: false });
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
   await page.route(isSearchRequest, (route) => route.fulfill(SERVER_ERROR));
   await page.goto("/");
 
   await searchField(page).click();
   await searchField(page).fill(job.name);
   // The app retries a failed read once by itself before showing the error.
-  await expect(page.getByText("Couldn't search.", { exact: false })).toBeVisible();
+  await expect(error).toBeVisible();
 
   await page.unroute(isSearchRequest);
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await retry.click();
   await expect(result(page, job.name)).toContainText("Failed");
   // The click on Retry left focus in the field.
   await expect(searchField(page)).toBeFocused();
+
+  // Another term fails. Tab reaches Retry, and Enter presses it.
+  await page.route(isSearchRequest, (route) => route.fulfill(SERVER_ERROR));
+  await searchField(page).fill(job.name.slice(0, -1));
+  await expect(error).toBeVisible();
+  await page.unroute(isSearchRequest);
+  await page.keyboard.press("Tab");
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(result(page, job.name)).toContainText("Failed");
 });
 
 test("Enter waits for the results of what was typed", async ({ page, request }) => {

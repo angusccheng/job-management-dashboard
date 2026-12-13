@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import {
   chooseStatus,
   createJobViaApi,
@@ -22,6 +22,11 @@ const SERVER_ERROR = {
   contentType: "text/html",
   body: "<h1>Server Error (500)</h1>",
 };
+
+/** Requests to the job list and create endpoint, whatever their query string. */
+function isJobsPath(url: URL): boolean {
+  return url.pathname === JOBS_PATH;
+}
 
 /** The bodies of all requests the page sends with this method and path, from now on. */
 function recordRequests(page: Page, method: string, path: string): unknown[] {
@@ -114,7 +119,9 @@ test.describe("creating a job", () => {
     const job = await createJobViaApi(request);
     await page.goto("/");
     const search = page.getByRole("combobox", { name: "Search jobs", exact: true });
-    const outside = { position: { x: 10, y: 400 } };
+    // The page's empty left margin, by window position: with few jobs the body is shorter than
+    // 400px, and a click "on the body" there would land on <html> and never happen.
+    const clickElsewhere = () => page.mouse.click(10, 400);
 
     // A draft survives Escape, a search and a click elsewhere.
     await openCreateForm(page);
@@ -124,14 +131,14 @@ test.describe("creating a job", () => {
     await search.click();
     await search.fill(job.name);
     await expect(page.getByRole("option", { name: job.name })).toBeVisible();
-    await page.locator("body").click(outside);
+    await clickElsewhere();
     await expect(page.getByRole("listbox", { name: "Search results" })).toHaveCount(0);
     await expect(jobNameInput(page)).toBeVisible();
     await expect(jobNameInput(page)).toHaveValue("Half typed");
 
     // Empty, it closes.
     await jobNameInput(page).fill("");
-    await page.locator("body").click(outside);
+    await clickElsewhere();
     await expect(jobNameInput(page)).toBeHidden();
 
     // Without motion it closes at once, and everything below it moves up. A click on a job must
@@ -166,6 +173,41 @@ test.describe("creating a job", () => {
       expect(createRequests).toEqual([{ name: validName }]);
     });
   }
+
+  test("shows the server's errors, and keeps the name to try again", async ({ page }) => {
+    const name = uniqueName();
+    const failCreate = async (response: Parameters<Route["fulfill"]>[0]) => {
+      await page.unroute(isJobsPath);
+      await page.route(isJobsPath, (route) =>
+        route.request().method() === "POST" ? route.fulfill(response) : route.fallback(),
+      );
+    };
+    const field = jobNameInput(page);
+    const error = page.getByRole("alert");
+    await page.goto("/");
+
+    // An error about the name goes on the field.
+    await failCreate({ status: 400, json: { name: ["The server refuses this name."] } });
+    await submitJobForm(page, name);
+    await expect(error).toHaveText("The server refuses this name.");
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAttribute("aria-describedby", (await error.getAttribute("id")) ?? "");
+    await expect(field).toHaveValue(name);
+
+    // Any other failure is shown under the field, which is then not marked invalid.
+    await failCreate(SERVER_ERROR);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(error).toHaveText(/^Couldn't create the job\. /);
+    await expect(field).toHaveAttribute("aria-invalid", "false");
+    await expect(field).toHaveValue(name);
+
+    // Once the server accepts it, the job is created and the field is ready for the next one.
+    await page.unroute(isJobsPath);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(jobRow(page, name)).toBeVisible();
+    await expect(field).toHaveValue("");
+    await expect(error).toHaveCount(0);
+  });
 });
 
 test.describe("changing a job's status", () => {
@@ -307,8 +349,7 @@ test.describe("deleting a job", () => {
 test("a failed list load shows an error, and Retry recovers", async ({ page, request }) => {
   const { name } = await createJobViaApi(request);
   // Fails every attempt, because the app retries a failed load once by itself.
-  const isJobList = (url: URL) => url.pathname === JOBS_PATH;
-  await page.route(isJobList, (route) => route.fulfill(SERVER_ERROR));
+  await page.route(isJobsPath, (route) => route.fulfill(SERVER_ERROR));
 
   await page.goto("/");
 
@@ -316,7 +357,7 @@ test("a failed list load shows an error, and Retry recovers", async ({ page, req
   await expect(errorBanner).toBeVisible();
   await expect(jobRow(page, name)).toHaveCount(0);
 
-  await page.unroute(isJobList);
+  await page.unroute(isJobsPath);
   await errorBanner.getByRole("button", { name: "Retry", exact: true }).click();
 
   await expect(jobRow(page, name)).toBeVisible();
