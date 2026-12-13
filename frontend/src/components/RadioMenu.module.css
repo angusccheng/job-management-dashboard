@@ -1,0 +1,64 @@
+.menu {
+  z-index: 10;
+  min-width: 11rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-menu);
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+
+/* No closing animation: it would keep the old menu in the page while another one opens. */
+.menu[data-state="open"] {
+  animation: menu-in 130ms ease-out;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  cursor: pointer;
+  user-select: none;
+}
+
+.item[data-highlighted] {
+  background: var(--color-skeleton);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+/* No focus ring for mouse and touch. See utils/pointerInput.ts. */
+:global([data-pointer]) .item:focus-visible {
+  outline: none;
+}
+
+/* Nothing is running inside the menu, so its icon keeps still. */
+.item svg[data-status] {
+  animation: none;
+}
+
+.check {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--color-text-muted);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (pointer: coarse) {
+  .item {
+    min-height: 2.75rem;
+  }
+}
