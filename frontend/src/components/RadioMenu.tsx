@@ -41,15 +41,21 @@ export function RadioMenu<T extends string>({
   const opensOnTap = useRef(false);
 
   // Close when the button scrolls out of view. The virtualizer unmounts rows only some way past the
-  // edge of the window, so until then a row's menu would float over unrelated rows.
+  // edge of the window, so until then a row's menu would float over unrelated rows. A button under
+  // the sticky header is out of view too. Its height is read in pixels, the only unit allowed here.
   useEffect(() => {
     if (!isOpen || !triggerRef.current) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry && !entry.isIntersecting) {
-        closedByScroll.current = true;
-        setIsOpen(false);
-      }
-    });
+    const header = document.querySelector("[data-sticky-header]");
+    const headerHeight = Math.round(header?.getBoundingClientRect().height ?? 0);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry && !entry.isIntersecting) {
+          closedByScroll.current = true;
+          setIsOpen(false);
+        }
+      },
+      { rootMargin: `-${headerHeight}px 0px 0px 0px` },
+    );
     observer.observe(triggerRef.current);
     return () => observer.disconnect();
   }, [isOpen]);

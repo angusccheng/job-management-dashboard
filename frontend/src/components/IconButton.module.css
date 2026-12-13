@@ -83,6 +83,11 @@
     visibility var(--transition);
 }
 
+.tooltip[data-side="bottom"] {
+  top: calc(100% + 0.375rem);
+  bottom: auto;
+}
+
 .button:focus-visible + .tooltip {
   opacity: 1;
   visibility: visible;

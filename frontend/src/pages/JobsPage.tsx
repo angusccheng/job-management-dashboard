@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { useSearchParams } from "react-router";
-import { CreateJobForm } from "../components/CreateJobForm.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { JobList } from "../components/JobList.tsx";
@@ -38,7 +37,6 @@ export function JobsPage() {
 
   return (
     <div className={styles.page}>
-      <CreateJobForm />
       <section aria-labelledby="jobs-heading" onFocus={handleFocus}>
         <h2 id="jobs-heading" ref={headingRef} tabIndex={-1} className="visually-hidden">
           Jobs

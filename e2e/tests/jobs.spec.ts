@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   chooseStatus,
+  createButton,
   createJobViaApi,
   deleteDialog,
   deleteJob,
@@ -54,6 +55,32 @@ test.describe("creating a job", () => {
 
     await expect(jobRow(page, name)).toHaveAttribute("aria-posinset", "1");
     await expect(statusButton(page, name)).toHaveText("Pending");
+  });
+
+  test("the + button opens an empty field without submitting it", async ({ page }) => {
+    const createRequests = recordRequests(page, "POST", JOBS_PATH);
+    await page.goto("/");
+
+    // A double-click, as on a desktop icon: the second click must not submit the empty field.
+    await createButton(page).dblclick();
+    await expect(createButton(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(jobNameInput(page)).toBeFocused();
+    await expect(jobNameInput(page)).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    // Enter creates too, and the field stays open for the next name.
+    const name = uniqueName();
+    await jobNameInput(page).fill(name);
+    await jobNameInput(page).press("Enter");
+    await expect(jobRow(page, name)).toBeVisible();
+    await expect(jobNameInput(page)).toHaveValue("");
+    await expect(jobNameInput(page)).toBeFocused();
+
+    // Escape closes it once it is empty, and focus goes back to +.
+    await jobNameInput(page).press("Escape");
+    await expect(jobNameInput(page)).toBeHidden();
+    await expect(createButton(page)).toBeFocused();
+    expect(createRequests).toEqual([{ name }]);
   });
 
   const invalidNames = [

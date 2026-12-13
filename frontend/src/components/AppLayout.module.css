@@ -1,5 +1,11 @@
+/* Stays at the top, so search and create are always at hand. Below the menus (z-index 10), so a
+   menu that opens upwards near the top isn't cut off. */
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
 }
 
 .container {
@@ -9,8 +15,17 @@
   padding-inline: var(--space-4);
 }
 
+.bar {
+  composes: container;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--header-height);
+}
+
 .title {
   display: flex;
+  flex: none;
   font-size: var(--text-lg);
   font-weight: 600;
 }
@@ -19,7 +34,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding-block: var(--space-3);
+  padding-block: var(--space-1);
   border-radius: var(--radius);
   text-decoration: none;
 }
@@ -27,6 +42,15 @@
 .titleIcon {
   flex: none;
   color: var(--color-accent);
+}
+
+.actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .main {
@@ -40,6 +64,20 @@
 }
 
 @media (max-width: 40rem) {
+  .bar {
+    gap: var(--space-3);
+  }
+
+  /* While search or create is open, the title makes room for it. The link keeps its name. */
+  .header[data-open] .titleText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .main {
     padding-block: var(--space-4) var(--space-8);
   }

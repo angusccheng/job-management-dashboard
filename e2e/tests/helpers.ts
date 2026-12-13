@@ -34,9 +34,24 @@ export function jobNameInput(page: Page): Locator {
   return page.getByRole("textbox", { name: "Job name", exact: true });
 }
 
+/** The header's + button. It opens the name field, and then creates the job. */
+export function createButton(page: Page): Locator {
+  return page.getByRole("button", { name: "Create job", exact: true });
+}
+
+/** Opens the header's Create, unless it is open already. */
+export async function openCreateForm(page: Page): Promise<void> {
+  const button = createButton(page);
+  if ((await button.getAttribute("aria-expanded")) !== "true") {
+    await button.click();
+  }
+  await expect(jobNameInput(page)).toBeFocused();
+}
+
 export async function submitJobForm(page: Page, name: string): Promise<void> {
+  await openCreateForm(page);
   await jobNameInput(page).fill(name);
-  await page.getByRole("button", { name: "Create job", exact: true }).click();
+  await createButton(page).click();
 }
 
 /** Scoped to the list, because toasts and the live region also contain names. */

@@ -1,0 +1,76 @@
+.create {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.create[data-open] {
+  flex: 0 1 20rem;
+}
+
+.field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  /* Grows out of the + button. */
+  animation: grow 200ms ease-out;
+}
+
+.field[hidden] {
+  display: none;
+}
+
+.input {
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  /* At least 16px, or iOS zooms the page when the field gets focus. */
+  font-size: 1rem;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.input:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
+}
+
+/* Over the page, so the header keeps its height. */
+.error {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  left: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-danger-bg);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-danger);
+  font-size: var(--text-md);
+}
+
+@media (max-width: 40rem) {
+  .create[data-open] {
+    flex: 1;
+  }
+}
+
+@keyframes grow {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+  }
+}
