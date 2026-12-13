@@ -119,7 +119,7 @@ test.describe("changing a job's status", () => {
 
     // The menu library focuses the pill in a timer after the menu closes. A person can't move
     // focus before that, but a script can, and it used to lose focus to the pill.
-    const focusedElement = await item.evaluate(async (menuItem) => {
+    const focusedElement = await item.evaluate(async (menuItem: HTMLElement) => {
       const field = document.body.appendChild(document.createElement("input"));
       field.setAttribute("aria-label", "Somewhere else");
       menuItem.click();
