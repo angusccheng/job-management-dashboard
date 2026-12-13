@@ -3,8 +3,12 @@ import { useEffect, useRef } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { APP_NAME } from "../hooks/usePageTitle.ts";
 import styles from "./AppLayout.module.css";
+import { ToastProvider } from "./ToastProvider.tsx";
 
-/** What every page shares: the header, the main area and what happens on a page change. */
+/**
+ * What every page shares: the header, the main area and what happens on a page change. Toasts are
+ * here too, because they outlast a page: deleting a job from its own page leaves that page.
+ */
 export function AppLayout() {
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -22,7 +26,7 @@ export function AppLayout() {
   const Title = pathname === "/" ? "h1" : "p";
 
   return (
-    <>
+    <ToastProvider>
       <header className={styles.header}>
         <div className={styles.container}>
           <Title className={styles.title}>
@@ -37,6 +41,6 @@ export function AppLayout() {
         <Outlet />
       </main>
       <ScrollRestoration />
-    </>
+    </ToastProvider>
   );
 }

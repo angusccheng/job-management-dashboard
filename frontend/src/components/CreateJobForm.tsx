@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../api/client.ts";
 import { useCreateJob } from "../hooks/useCreateJob.ts";
-import { type Job, JOB_NAME_MAX_LENGTH } from "../types/job.ts";
+import { JOB_NAME_MAX_LENGTH } from "../types/job.ts";
 import styles from "./CreateJobForm.module.css";
 import { IconButton } from "./IconButton.tsx";
 
@@ -18,7 +18,7 @@ function validateName(name: string): string | null {
   return null;
 }
 
-export function CreateJobForm({ onCreated }: { onCreated: (job: Job) => void }) {
+export function CreateJobForm() {
   const [name, setName] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,12 +47,7 @@ export function CreateJobForm({ onCreated }: { onCreated: (job: Job) => void }) 
       createJob.reset();
       return;
     }
-    createJob.mutate(trimmedName, {
-      onSuccess: (job) => {
-        setName("");
-        onCreated(job);
-      },
-    });
+    createJob.mutate(trimmedName, { onSuccess: () => setName("") });
   }
 
   function handleChange(value: string) {

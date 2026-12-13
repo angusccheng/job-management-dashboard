@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import { CreateJobForm } from "../components/CreateJobForm.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
@@ -6,6 +6,7 @@ import { JobList } from "../components/JobList.tsx";
 import { JobListSkeleton } from "../components/JobListSkeleton.tsx";
 import { useJobs } from "../hooks/useJobs.ts";
 import { usePageTitle } from "../hooks/usePageTitle.ts";
+import { useAnnounceLoading } from "../hooks/useToast.ts";
 import type { Job } from "../types/job.ts";
 import styles from "./JobsPage.module.css";
 
@@ -21,13 +22,12 @@ export function JobsPage() {
     fetchNextPage,
     refetch,
   } = useJobs();
-  const [announcement, setAnnouncement] = useState("");
+  useAnnounceLoading("Loading jobs…", isPending);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
   const handleDeleted = useCallback((job: Job) => {
-    setAnnouncement(`Deleted ${job.name}`);
     // If focus was in the deleted row it would be lost. Leave it alone if the user moved on.
     const focusedRow = document.activeElement?.closest("[data-job-id]");
     if (focusedRow?.getAttribute("data-job-id") === String(job.id)) {
@@ -39,38 +39,32 @@ export function JobsPage() {
   const isEmpty = jobs?.length === 0 && !hasNextPage;
 
   return (
-    <>
-      <div className={styles.page}>
-        <CreateJobForm onCreated={(job) => setAnnouncement(`Created ${job.name}`)} />
-        <section aria-labelledby="jobs-heading">
-          <h2 id="jobs-heading" ref={headingRef} tabIndex={-1} className="visually-hidden">
-            Jobs
-          </h2>
-          {error && !isFetchNextPageError && (
-            <ErrorBanner
-              title="Couldn't load jobs"
-              message={error.message}
-              onRetry={() => void refetch()}
-            />
-          )}
-          {isPending && <JobListSkeleton rows={8} />}
-          {isEmpty && <EmptyState />}
-          {jobs && !isEmpty && (
-            <JobList
-              jobs={jobs}
-              hasNextPage={hasNextPage}
-              isFetching={isFetching}
-              loadMoreError={isFetchNextPageError ? (error?.message ?? null) : null}
-              onLoadMore={loadMore}
-              onDeleted={handleDeleted}
-            />
-          )}
-        </section>
-      </div>
-      {/* The page's only polite live region. Errors use role="alert" where they appear. */}
-      <p className="visually-hidden" role="status">
-        {isPending ? "Loading jobs…" : announcement}
-      </p>
-    </>
+    <div className={styles.page}>
+      <CreateJobForm />
+      <section aria-labelledby="jobs-heading">
+        <h2 id="jobs-heading" ref={headingRef} tabIndex={-1} className="visually-hidden">
+          Jobs
+        </h2>
+        {error && !isFetchNextPageError && (
+          <ErrorBanner
+            title="Couldn't load jobs"
+            message={error.message}
+            onRetry={() => void refetch()}
+          />
+        )}
+        {isPending && <JobListSkeleton rows={8} />}
+        {isEmpty && <EmptyState />}
+        {jobs && !isEmpty && (
+          <JobList
+            jobs={jobs}
+            hasNextPage={hasNextPage}
+            isFetching={isFetching}
+            loadMoreError={isFetchNextPageError ? (error?.message ?? null) : null}
+            onLoadMore={loadMore}
+            onDeleted={handleDeleted}
+          />
+        )}
+      </section>
+    </div>
   );
 }
