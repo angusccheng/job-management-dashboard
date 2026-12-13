@@ -30,7 +30,7 @@ E2E_DEV_IMAGE      := jobdash-dev-e2e
 
 BASE_IMAGES := postgres:17-alpine python:3.13-slim node:22-alpine node:22-bookworm nginx:stable-alpine
 
-.PHONY: help build up test stop clean logs ps pull test-backend lint dev-backend
+.PHONY: help build up test stop clean logs ps pull test-backend test-frontend lint dev-backend
 
 help: ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -128,6 +128,12 @@ lint: ## Lint and type-check the frontend and the E2E tests, inside Docker
 	@docker build -t $(E2E_DEV_IMAGE) e2e
 	@docker run --rm $(E2E_DEV_IMAGE) npm run -s typecheck
 	@echo "==> Lint and type-check passed"
+
+test-frontend: ## Run the frontend unit tests (Vitest) inside Docker; not part of `make test`
+	@echo "==> Frontend: type-check and build"
+	@docker build --target build -t $(FRONTEND_DEV_IMAGE) frontend
+	@echo "==> Frontend: unit tests"
+	@docker run --rm $(FRONTEND_DEV_IMAGE) npm test
 
 dev-backend: ## Start db + backend with port 8000 published (for `npm run dev` in frontend/)
 	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait db backend
