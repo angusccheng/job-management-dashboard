@@ -55,6 +55,13 @@ export function RadioMenu<T extends string>({
   }, [isOpen]);
 
   function handleCloseAutoFocus(event: Event) {
+    // Radix focuses the trigger in a timer after the menu has gone. If focus has moved on by
+    // then, the user (or a script) put it there on purpose, so leave it.
+    if (document.activeElement && document.activeElement !== document.body) {
+      closedByScroll.current = false;
+      event.preventDefault();
+      return;
+    }
     // By default Radix focuses the trigger, which would scroll the page back to it.
     if (closedByScroll.current) {
       closedByScroll.current = false;

@@ -94,6 +94,44 @@ test.describe("changing a job's status", () => {
     await expect(statusButton(page, name)).toHaveText("Running");
   });
 
+  test("focus returns to the pill after a keyboard choice", async ({ page, request }) => {
+    const { name } = await createJobViaApi(request);
+    await page.goto("/");
+
+    await statusButton(page, name).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitemradio", { name: "Pending", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    // The menu moves focus in a timer, so a second key sent at once would still go to Pending.
+    await expect(page.getByRole("menuitemradio", { name: "Running", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expectStatusSaved(page, name, "Running");
+    await expect(statusButton(page, name)).toBeFocused();
+  });
+
+  test("focus moved elsewhere right after a choice stays there", async ({ page, request }) => {
+    const { name } = await createJobViaApi(request);
+    await page.goto("/");
+    await statusButton(page, name).click();
+    const item = page.getByRole("menuitemradio", { name: "Running", exact: true });
+    await expect(item).toBeVisible();
+
+    // The menu library focuses the pill in a timer after the menu closes. A person can't move
+    // focus before that, but a script can, and it used to lose focus to the pill.
+    const focusedElement = await item.evaluate(async (menuItem) => {
+      const field = document.body.appendChild(document.createElement("input"));
+      field.setAttribute("aria-label", "Somewhere else");
+      menuItem.click();
+      await Promise.resolve();
+      field.focus();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return document.activeElement?.getAttribute("aria-label");
+    });
+
+    expect(focusedElement).toBe("Somewhere else");
+  });
+
   test("rolls back and shows an error on the row when the server fails", async ({
     page,
     request,
