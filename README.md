@@ -70,6 +70,14 @@ million status entries. The scripts and instructions are in [`perf/`](perf/READM
   change, because the job may no longer belong there or may have moved (see the limits below).
 - **Going back doesn't reload the list.** Lists count as fresh for 30 seconds, so returning from a job's page
   shows the same rows at the same scroll position, without a request.
+- **Search asks for little.** The header's search waits for three letters and a 200 ms pause in typing, then
+  asks for the 10 newest matches. Its results are never reused from an earlier search, because statuses change.
+- **The first download is split.** React and the router are a file of their own (318 kB, 100 kB gzipped), which
+  browsers can keep across releases, and the app is another (254 kB, 80 kB gzipped). The job page and the 404
+  page load when first needed, and the list fetches the job page while the browser is idle. Every file is under
+  Vite's 500 kB warning, with the limit unchanged. Before this, one file held everything: 558 kB (175 kB
+  gzipped) once search, toasts and the delete dialog were added. Most of the gain is from the split: the two
+  lazy pages are only 4.5 kB.
 
 ### Measured with 1,000,000 jobs
 
@@ -101,7 +109,7 @@ frame of 50 ms. Memory grew from 4.3 to 7.2 MB. Changing a status with all 5,000
 ### Trade-offs and limits
 
 - **Search scans the whole table,** because a normal index can't find text in the middle of a name. It's the
-  only slow query. The UI doesn't use it yet.
+  only slow query. The header's search uses it, so with a million jobs each search takes 85 to 430 ms.
 - **Sorting names properly made search slower.** By default, this Postgres image sorts by byte value: "Zebra"
   before "apple", and "é" after "z". The name column now uses language rules (an ICU collation). Sorting is as
   fast as before. Search became slower: on the same data, a common word took 98 ms instead of 62 ms, and a
@@ -121,8 +129,10 @@ frame of 50 ms. Memory grew from 4.3 to 7.2 MB. Changing a status with all 5,000
 
 ### What I'd do next at larger scale
 
-1. **Add a trigram index for search.** Tested here: a search with no match drops from 430 ms to 0.6 ms, for
-   45 MB of disk. It needs at least three letters to help.
+1. **Add a trigram index for search.** Tested here: a search with no match drops from 428 ms to 0.6 ms, for
+   45 MB of disk. A common word took 1.4 ms with it, measured before names got their language-aware
+   collation (85 ms without the index now); only the no-match case was measured again after. It needs at
+   least three letters to help, which is why the search waits for three.
 2. **Load-test with concurrent users,** then size the gunicorn workers and add connection pooling.
 3. **Check `current_status` against the history regularly,** or enforce it with a database trigger.
 4. **Archive or partition old `JobStatus` rows.** It's the larger table and only ever grows.
@@ -131,6 +141,19 @@ frame of 50 ms. Memory grew from 4.3 to 7.2 MB. Changing a status with all 5,000
 ## Trade-offs and what I'd do next
 
 TODO
+
+### Left out on purpose
+
+These were planned with the header search, and set aside so that this round needed no migration and no
+API change:
+
+- **A trigram index for search** (numbers above): needs a migration and a Postgres extension, and search is
+  fast enough on small data without it.
+- **A `status_changed_at` field,** for "Running for 2h" in the list: needs a migration and a backfill from
+  the history, and it would be one more copy of the history to keep in sync. The job's page already shows
+  this from the history.
+- **Choosing several statuses at once in the filter:** changes the API, and each combination of statuses
+  needs its query plans measured, as the single-status filter was.
 
 ## Time spent
 

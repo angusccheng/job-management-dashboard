@@ -1014,3 +1014,142 @@ page didn't change.
 ### My notes
 
 _(yours)_
+
+## Phase 5b: Header search and create, Sonner toasts, delete dialog (2026-12-12, Claude Code, plan mode first)
+
+**Goal:** search, a compact way to create jobs, and a confirmation dialog for deleting, without anything that
+adds risk to `make test`: no backend, API or migration changes. Also: fix the menu focus race from Phase 5a,
+and the bundle-size warning without raising the limit.
+
+### Your choices
+
+- **You cut my first plan down.** It had a trigram index, a `status_changed_at` field ("Running for 2h" in the
+  list), multi-select filters, and a ⋯ menu per row. You kept search, create, toasts and the dialog, and moved
+  the rest to the README's "Left out on purpose", each with why.
+- **A visible trash button on every row,** because the brief asks for a delete button, and a Radix AlertDialog
+  instead of the red inline confirm. The same on the job's page.
+- **Three new dependencies,** approved in the plan: `cmdk` 1.1.1, `sonner` 2.0.8 and
+  `@radix-ui/react-alert-dialog` 1.2.4 (which brings `@radix-ui/react-dialog` 1.3.4, shared with cmdk). The
+  lockfile gained exactly those 4 packages, and still has 4 Linux-only entries, as before.
+
+### What was done
+
+- **The focus race, fixed first.** After you pick a status, Radix focuses the pill again about 15 ms later. A
+  script that had already moved focus elsewhere lost it, which is how the third job in the 1-in-25 run of Phase
+  5a was never created. `RadioMenu` now leaves focus alone if it has moved on.
+- **A sticky header** on every page, with a search button and a + button. One of them is open at a time.
+  - **Create:** + opens a field; Enter or + creates; the field stays open for the next name, and closes with
+    Escape or a click elsewhere only when empty. Same validation and server errors as before. The empty list
+    has a "Create your first job" button.
+  - **Search** (cmdk): ⌘K / Ctrl K or "/", from 3 characters and a 200 ms pause, the 10 newest matches.
+    Arrows and Enter or a click open the job, Escape clears, then closes. Enter waits for the results of what
+    was typed. Hint, loading, no results, and an error with Retry.
+- **Toasts on Sonner:** stacked bottom right, newest in front, fanned out on hover. One line each, with long
+  names cut by CSS only. Sonner's list is the only live region that announces them.
+- **Delete dialog:** "Delete {name}? This also deletes its status history." Focus starts on Cancel, returns
+  to the trash button, and moves to the list's heading once the row is gone. The page doesn't shift while the
+  dialog is open.
+- **Rows:** "#12 · created 3h ago" under the name, in place of the time column. **Short units everywhere**
+  ("3h ago", "for 2h 14m so far"), from our own formatter.
+- **Bundle:** the job page and 404 page load on demand, and React with the router is a file of its own. The
+  list fetches the job page when the browser is idle. A page that fails to download shows the crash page.
+- **E2E:** 10 new tests, 23 in all.
+
+### Verification (real output)
+
+| Check | Result |
+|---|---|
+| Lint, build, E2E typecheck | exit 0 each, after every commit |
+| `make test-backend` | exit 0, "No changes detected", 57 tests OK (backend unchanged) |
+| Suite 5 times in a row on one stack | 23 passed each time (10.4 to 10.7 s) |
+| `make test`, twice | exit 0 both times, 23 passed (10.4 s and 10.7 s) |
+
+After that, no containers, volumes or networks from the test stacks were left. Your main stack kept running
+the whole time, untouched; there are no new migrations for it.
+
+**Bundle sizes** (minified / gzipped):
+
+| | One file before this phase | After adding the 3 dependencies | Now |
+|---|---|---|---|
+| App | 516 / 164 kB | 558 / 175 kB | 254 / 80 kB |
+| React and the router | (in the app) | (in the app) | 318 / 100 kB |
+| Job page, 404 page | (in the app) | (in the app) | 4.1 / 1.7 kB, 0.4 kB |
+
+No more size warning, and the 500 kB limit is unchanged. Most of that comes from the split, not the lazy
+pages: they are only 4.5 kB.
+
+**Do the new tests catch bugs?** I broke each behaviour on purpose, rebuilt, and ran the tests, then restored
+the file. Every one was caught:
+
+| What I broke | Caught by |
+|---|---|
+| The focus race fix removed | "focus moved elsewhere…" (4 of 5 runs; the race script failed 3 of 3) |
+| + submits on the second click of a double-click; + as a submit button | "the + button opens an empty field…" (both) |
+| Enter allowed on stale results; cmdk filtering on; "/" while typing; a click in the panel takes focus; the way back from a job's page; Home jumps to the list | the 5 search tests (each caught by at least one) |
+| The empty list's button doesn't refocus an open Create; closing Create drops the draft; a click on Search with an empty Create | "an empty list…", "search and create take turns…" |
+| A second live region announces toasts | "a job leaves the Failed view…" |
+| The dialog doesn't return focus; Cancel deletes; no focus to the heading after a delete | the two delete tests |
+
+**Checks that aren't committed** (all passed): Tab order (title, search, create, filters); reduced motion turns
+off both grow animations; a status menu closes once its pill slides under the header; Tab onto a pill under
+the header scrolls it clear; scroll position after Back (1500 → 1500); search and create by touch at 375px;
+a blocked trash button doesn't open the dialog; no console warnings on a direct load of a lazy page; the job
+page is fetched before the first click; a failed download shows the crash page; creating from a job's page
+puts the job at the top of the list. Screenshots at 1280px and 375px of every new state.
+
+### Errors, redos and corrections
+
+1. **My keyboard test for the focus fix was wrong.** It pressed ArrowDown right after the menu opened, before
+   Radix had focused the first item, and the key was lost: 6 of 6 runs failed, with and without the fix. It
+   now waits for each item to have focus before the next key.
+2. **A commit took files from another.** The deletions of the old toast files were already staged, and went
+   into a one-line test commit. `git log --stat` showed it; I rebuilt the two unpushed commits so each holds its
+   own files, and now check what is staged before every commit.
+3. **The advisor caught a design bug before I wrote it:** making + a submit button once Create is open would
+   have submitted the empty field on the very click that opens it. + is always a plain button now, and a
+   mutation test proves that change would be caught.
+4. **A double-click left focus on +**, not in the field. The second click is ignored, and now gives focus back
+   to the field. Found by the new test.
+5. **Two of my mutation runs reported "caught" or "not caught" about the wrong code.** A mutation that left a
+   variable unused failed TypeScript, the stack kept running the previous build, and my script hid the build
+   output. One "passed" (search, Enter on stale results) and one repeated the previous run's failures exactly,
+   which gave it away. I redid them with edits that compile, and the scripts now stop when a build fails. A
+   third mutation (a nested live region) wasn't the regression its test is about; I replaced it with a second,
+   separate region, which the test catches.
+6. **A real bug, found by a scripted check, that my E2E test had missed:** with Create open and empty, one
+   click on Search did nothing. Create closed on pointer down, its field vanished, and the search button moved
+   before the click landed. My test had typed a draft first, which keeps Create open. Fixed, and the test now
+   starts with an empty Create.
+7. **Script mistakes, not app bugs:** Playwright won't click a button with `aria-disabled="true"` (it waits for
+   it to be enabled); `locator.focus()` doesn't scroll, so my first "focus clears the header" check proved
+   nothing until I used a real Tab with the pill under the header.
+8. **My plan quoted the trigram index at 1.5 ms for a common word.** The records say 1.4 ms, measured before the
+   collation change; only the no-match case (0.6 ms) was measured after it. The README now says exactly that.
+9. **Lint caught a state update inside an effect** (clearing the old error when Create closes). It now happens
+   during render, the pattern React documents for this.
+
+### Decisions for you to review
+
+- **The component is `DeleteJobButton`, not `DeleteJobDialog` as planned:** it holds the trash button and its
+  dialog.
+- **Escape in a non-empty Create does nothing,** so a half-typed name is never lost by one key. Search's Escape
+  clears instead. Tell me if Create should clear too.
+- **Search closes when focus moves out with Tab,** Create doesn't. Create keeps its draft either way.
+- **Search results aren't cached between searches** (`gcTime: 0`), so a status changed elsewhere is never shown
+  stale in them. Typing a term again repeats its request.
+- **"m" is minutes and "mo" months** in the short units.
+- **Sonner's own Alt+T shortcut** (jump to the toasts) is on, as is its label "Notifications alt+T".
+- **A blank page while a lazy page downloads** on a direct visit to a job, for a few milliseconds here.
+
+### Left unverified
+
+- **⌘K on a Mac.** The tests run Chromium on Linux, so only Ctrl K was tested. The Mac branch is one line.
+- **Real screen readers.** I checked the live regions in the DOM: one per toast, and the search's count.
+  How each reader announces cmdk's combobox, I didn't hear.
+- **Safari, Firefox and real phones.** Safari has no idle callback; the preload falls back to a 1 s timer,
+  untested. Touch was emulated in Chromium.
+- **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
+
+### My notes
+
+_(yours)_

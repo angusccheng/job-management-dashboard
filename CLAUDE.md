@@ -47,7 +47,8 @@ The evaluator clones the repo on a clean Linux/macOS machine and runs **`make te
 | Backend    | Python, Django, DRF, django-filter, psycopg 3, gunicorn | `python:3.13-slim`, Django ~6.1, DRF ~3.18 |
 | Frontend   | Vite + React + TypeScript                | build: `node:22-alpine`, serve: `nginx:stable-alpine`. TypeScript `~5.9` (typescript-eslint doesn't support 7 yet) |
 | Icons      | `lucide-react` (named imports only)      | latest stable              |
-| Status menu | `@radix-ui/react-dropdown-menu` (the only Radix package) | latest stable |
+| Menus, dialog | `@radix-ui/react-dropdown-menu`, `@radix-ui/react-alert-dialog` (the only Radix packages) | latest stable |
+| Search, toasts | `cmdk` (header search), `sonner` (toasts) | 1.1.x, 2.0.x |
 | Font       | Geist, self-hosted with `@fontsource-variable/geist` (no font CDN) | latest stable |
 | Data layer | TanStack Query, TanStack Virtual         | latest stable              |
 | Routing    | `react-router` 8 (data router)           | 8.5.x. Import `RouterProvider` from `react-router/dom`, the rest from `react-router` |
@@ -56,7 +57,7 @@ The evaluator clones the repo on a clean Linux/macOS machine and runs **`make te
 **Approved dependencies:** only the ones above plus dev tooling (ESLint with `@eslint/js`,
 `typescript-eslint` and `eslint-plugin-react-hooks`; Prettier, Vitest, React Testing Library,
 `@testing-library/user-event`, `jsdom`). **Ask before adding anything else.**
-No UI component libraries apart from the unstyled Radix menu above; styling is CSS Modules with
+No UI component libraries apart from the unstyled packages above; styling is CSS Modules with
 CSS custom properties.
 
 ## 4. Repository layout
@@ -92,17 +93,19 @@ CSS custom properties.
 │   └── src/
 │       ├── api/              # client.ts (typed fetch + ApiError), jobs.ts
 │       ├── types/            # job.ts (Job, StatusType, JOB_STATUSES as const)
-│       ├── router.tsx        # routes: /, /jobs/:id, * (404)
+│       ├── router.tsx        # routes: /, /jobs/:id and * (404), the last two loaded on demand
 │       ├── hooks/            # useJobs, useJob, useCreateJob, useUpdateJobStatus, useDeleteJob,
-│       │                     # jobsCache.ts (the cache rule, section 9), useToast, ...
-│       ├── components/       # AppLayout, CreateJobForm, JobsToolbar, JobList, JobRow, StatusMenu,
-│       │                     # RadioMenu, StatusHistory, DeleteConfirm, ToastProvider, Notice, ...
-│       ├── pages/            # JobsPage, JobDetailPage, NotFoundPage, CrashPage
+│       │                     # jobsCache.ts (the cache rule, section 9), useJobSearch,
+│       │                     # useHeaderActions, useAnnounceLoading, ...
+│       ├── components/       # AppLayout, HeaderSearch, HeaderCreate, JobsToolbar, JobList, JobRow,
+│       │                     # StatusMenu, RadioMenu, StatusHistory, DeleteJobButton, Toast, Notice, ...
+│       ├── pages/            # JobsPage, JobDetailPage, NotFoundPage, CrashPage, lazyPages.ts
 │       ├── utils/            # listParams.ts, listLink.ts, time.ts, pointerInput.ts
 │       └── styles/           # tokens.css (CSS variables), global.css
 └── e2e/
     ├── Dockerfile, package.json, playwright.config.ts
-    └── tests/                # jobs.spec.ts, list-views.spec.ts, job-detail.spec.ts (+ helpers)
+    └── tests/                # jobs.spec.ts, list-views.spec.ts, job-detail.spec.ts, search.spec.ts
+                              # (+ helpers)
 ```
 
 ## 5. Architecture
@@ -286,22 +289,47 @@ filter. The tests assert this with `assertNumQueries(1)`.
   default and never reach the API. Defaults are left out. Never copy these into React state.
 - **Back to the list:** the link from a job keeps the filter, sort and scroll position. `JobList`
   saves its row heights per view, because rows on phones are taller than the first estimate.
-- **Timeline wording:** PENDING and RUNNING show "for 2 hr so far" when current. COMPLETED, FAILED
-  and CANCELLED show when they happened ("3 days ago"). Earlier entries show how long they lasted.
-- **Toasts** (`useToast`) are for successful actions only; errors stay next to what failed. Send them
-  from the mutation's own options, so they still show if the row is gone. The one `role="status"`
-  region in `ToastProvider` announces each toast once. The visible toasts aren't live regions.
+- **Times** use short units everywhere, from `utils/time.ts` (not `Intl`): "3h ago", "2h 14m",
+  "under 1m". Each row shows "#{id} · created 3h ago" under the job's name.
+- **Timeline wording:** PENDING and RUNNING show "for 2h 14m so far" when current. COMPLETED, FAILED
+  and CANCELLED show when they happened ("3d ago"). Earlier entries show how long they lasted.
+- **Toasts** (`showToast()` in `components/Toast.tsx`, on Sonner) are for successful actions only;
+  errors stay next to what failed. Send them from the mutation's own options, so they still show if
+  the row is gone. They stack bottom right, one line each, with long names cut by CSS only. Sonner's
+  list is the one live region that announces them; our own `role="status"` region
+  (`LoadingAnnouncer`) is for "Loading…" messages only.
+- **Header** (sticky, on every page): a search button and a + button. At most one of them is open
+  (`useHeaderActions`); opening one closes the other. A pointer down on one never closes the other
+  (its click does): closing first moves the clicked button away before the click lands. On phones
+  the title shrinks to its icon while one is open. `html { scroll-padding-top }` keeps focused
+  elements clear of the header, and `RadioMenu` closes once its pill slides under it (a pixel
+  `rootMargin`, because IntersectionObserver takes no CSS variables).
+  - **Create** (`HeaderCreate`): + opens a "Job name" field; Enter or + creates. The + button is
+    never a submit button: the click that opens the field would submit it. The second click of a
+    double-click is ignored. The field stays open after a create, and closes with Escape or a click
+    elsewhere only when empty, so a half-typed name survives (also while Search is open). The empty
+    list's "Create your first job" opens it.
+  - **Search** (`HeaderSearch`, cmdk): ⌘K (Mac) / Ctrl K, or "/" when not typing, opens it; not
+    while a dialog or menu is open. From 3 characters and a 200 ms pause it asks
+    `/api/jobs/?search=…&page_size=10` (newest first) and says when there are more. Arrows and Enter
+    or a click open the job; Escape clears, then closes. Enter does nothing while the results are
+    for an earlier term (`data-stale` on the list). cmdk settings: `shouldFilter={false}`, items
+    valued by job id (names repeat), `vimBindings={false}`. Home and End move the cursor.
+    Opening a job from search keeps the way back to the list.
 - **Page titles:** `usePageTitle("Jobs")` → "Jobs · Job Management Dashboard".
 - **Large lists:** render with TanStack Virtual and fetch the next page when the user scrolls
   near the end. Never load everything.
 - Form validation: the trimmed name is required, max 255. Show an inline error with
-  `aria-describedby`. Disable submit while the request is pending. Clear the field on success.
+  `aria-describedby`. Ignore submits while the request is pending. Clear the field on success.
   Map server 400 field errors onto the field.
 - Error handling: a list load failure shows an `ErrorBanner` with a Retry button. A failed
   mutation shows a message on the row or near the form. Use `role="alert"` / `aria-live`.
-- Delete: use an inline two-step confirm, **not** `window.confirm`, which blocks automation and is
-  poor UX. The trash button turns the row soft red with "Delete this job?", a check (confirm) and
-  an X (cancel). The X sits where the trash was, so a double-click can't delete. Escape cancels.
+- Delete: the trash button (on each row and on the job's page) opens a Radix AlertDialog
+  (`DeleteJobButton`), **not** `window.confirm`, which blocks automation. It reads "Delete {name}?
+  This also deletes its status history." with Cancel and Delete. Focus starts on Cancel, so a
+  double Enter can't delete; Escape cancels; focus goes back to the trash button, and to the list's
+  heading once the row has gone. `html body[data-scroll-locked]` keeps no margin, so the page doesn't
+  shift while the dialog is open.
 - Status is shown as text plus colour (a `StatusBadge`), never colour alone.
 - Changing status: the pill opens a `StatusMenu` (Radix). Save only when an item is chosen. Don't
   use a native `<select>`: a stray key on a closed one saves a status and adds a history row.
@@ -309,19 +337,24 @@ filter. The tests assert this with `assertNumQueries(1)`.
   375px wide), visible focus states, loading skeletons, an empty state.
 - Testability: prefer accessible roles and labels. Add `data-testid` only where roles are
   ambiguous (e.g. `data-testid="job-row"` with `data-job-id`).
-  - Accessible names: "Job name", "Create job", "Status for {name}" (opens the menu; its items are
-    `menuitemradio`, named by status label), "Delete {name}", "Confirm delete {name}", "Cancel".
-    Look for "Cancel" inside its row, because two rows can be confirming at once.
+  - Accessible names: "Create job" (the + button; `aria-expanded`), "Job name" (its field),
+    "Search jobs" (the button, then the `combobox`), "Search results" (`listbox` of `option`s),
+    "Create your first job", "Status for {name}" (opens the menu; its items are `menuitemradio`,
+    named by status label), "Delete {name}" (the trash button), then the `alertdialog`
+    "Delete {name}?" with "Cancel" and "Delete".
   - Also: the job's name (link to its page), "Filter by status" (navigation; its links are named by
     status label or "All", and the selected one has `aria-current="true"`), "Sort: {label}" (opens a
-    menu of `menuitemradio`), "Back to jobs", "Status history" (list), "Notifications" (region),
-    "Dismiss" (in a toast). Toasts have `data-testid="toast"`.
+    menu of `menuitemradio`), "Back to jobs", "Status history" (list), "Dismiss" (in a toast).
+    Toasts have `data-testid="toast"`.
+  - Playwright won't click a button with `aria-disabled="true"`: it waits for it to be enabled.
   - The pill shows a new status before it is saved. The status button has `aria-busy="true"` until
     the server answers, and a failed save rolls the text back. To prove a save, wait for the new
     text, then `aria-busy="false"`, then check the text again. In a filtered view the row may leave
     once it is saved, so wait for the toast instead.
-  - After a status is chosen, Radix moves focus back to the pill about 15 ms later. A script that
-    types elsewhere at once can lose focus, so wait for the saved state or the toast first.
+  - After a status is chosen, Radix moves focus back to the pill about 15 ms later. `RadioMenu` skips
+    that if focus has already moved somewhere else (the cause of a toast missing in 1 run in 25 in
+    Phase 5a). Keys sent right after a menu opens can still be lost: wait for the focused item
+    before the next key.
 - Local hot-reload dev (optional, needs Node on the host): `make dev-backend` starts db and
   backend with port 8000 published, then `cd frontend && npm run dev`. `vite.config.ts` proxies
   `/api` → `http://localhost:8000`.
@@ -351,6 +384,10 @@ filter. The tests assert this with `assertNumQueries(1)`.
      link keeps the filter.
   9. Delete from a job's page → back on the list, with a toast.
   10. A missing job and an unknown URL → a 404 page with a way back.
+  11. Search → by click, Ctrl K and "/"; arrows and Enter open a job (also one of two with the same
+      name); no results, an error with Retry, and Enter ignored while results are stale.
+  12. The header: + opens the field without submitting it (even on a double-click), search and
+      create take turns and keep a draft, and the empty list's button opens Create.
 - Check for flakiness with `make test && make test`.
 
 ## 11. How to work in this repo (Claude Code)
