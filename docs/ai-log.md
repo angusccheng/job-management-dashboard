@@ -1378,6 +1378,15 @@ which is already compressed (`Content-Encoding: gzip` on the bundle).
 
   Every job appeared once, in the order the API returned it, and the status change sent one PATCH.
   Phase 4 measured 34 / 67 ms for the longest frame and Phase 5a 50 ms. The README gives the range.
+- **Without the delete lock,** the race test fails (`FAILED (failures=1)`); restored from a copy.
+- **Final runs, after every commit but this note:**
+  - the E2E suite 5 times in a row: `25 passed` each time (15.0 to 15.9 s)
+  - `make test` twice: exit 0, `25 passed` both times, no test containers left
+  - `make test-backend`: `No changes detected`, `Ran 59 tests`, `OK`
+  - `make test-frontend`: `Tests 55 passed (55)`
+  - `make lint`: `==> Lint and type-check passed`
+  - a fresh `git clone` of the repo, `make test` twice: exit 0, `25 passed` both times. Docker's build
+    cache was warm, so this didn't test a first build from nothing.
 
 ### Errors, redos and corrections
 
