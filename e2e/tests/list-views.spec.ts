@@ -5,6 +5,7 @@ import {
   createJobViaApi,
   filterChip,
   jobRow,
+  liveRegionsWith,
   statusButton,
   submitJobForm,
   toast,
@@ -25,10 +26,11 @@ test("a job leaves the Failed view when its status changes", async ({ page, requ
 
   await chooseStatus(page, job.name, "Running");
 
-  // The toast appears once the server has answered. It is announced once, by the live region.
+  // The toast appears once the server has answered. It is in one live region, so screen readers
+  // announce it once.
   const message = `Marked as Running · ${job.name}`;
   await expect(toast(page, message)).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText(message);
+  expect(await liveRegionsWith(page, message)).toBe(1);
   await expect(jobRow(page, job.name)).toHaveCount(0);
   await expect(jobRow(page, failedJob.name)).toBeVisible();
 

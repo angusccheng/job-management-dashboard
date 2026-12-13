@@ -17,7 +17,7 @@ import { useJob } from "../hooks/useJob.ts";
 import { useNow } from "../hooks/useNow.ts";
 import { usePageTitle } from "../hooks/usePageTitle.ts";
 import { useRowMutation } from "../hooks/useRowMutation.ts";
-import { useAnnounceLoading } from "../hooks/useToast.ts";
+import { useAnnounceLoading } from "../hooks/useAnnounceLoading.ts";
 import { useUpdateJobStatus } from "../hooks/useUpdateJobStatus.ts";
 import type { Job } from "../types/job.ts";
 import { backToList } from "../utils/listLink.ts";

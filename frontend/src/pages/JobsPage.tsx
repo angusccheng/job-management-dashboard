@@ -9,7 +9,7 @@ import { JobsToolbar } from "../components/JobsToolbar.tsx";
 import { useJobs } from "../hooks/useJobs.ts";
 import { useListFocus } from "../hooks/useListFocus.ts";
 import { usePageTitle } from "../hooks/usePageTitle.ts";
-import { useAnnounceLoading } from "../hooks/useToast.ts";
+import { useAnnounceLoading } from "../hooks/useAnnounceLoading.ts";
 import { listSearch, parseListParams } from "../utils/listParams.ts";
 import styles from "./JobsPage.module.css";
 

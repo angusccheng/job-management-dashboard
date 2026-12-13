@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateJobStatus } from "../api/jobs.ts";
 import { type Job, STATUS_LABELS, type StatusType } from "../types/job.ts";
 import { editJob, jobsKeys, refetchOtherLists } from "./jobsCache.ts";
-import { useToast } from "./useToast.ts";
+import { showToast } from "../components/Toast.tsx";
 
 /**
  * Optimistic status change for one job.
@@ -12,7 +12,6 @@ import { useToast } from "./useToast.ts";
  */
 export function useUpdateJobStatus(job: Job) {
   const queryClient = useQueryClient();
-  const showToast = useToast();
 
   function write(changes: Partial<Job>): Promise<void> {
     return editJob(queryClient, job.id, changes);

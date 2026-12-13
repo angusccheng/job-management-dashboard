@@ -4,7 +4,8 @@ import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { APP_NAME } from "../hooks/usePageTitle.ts";
 import { scrollKey } from "../utils/listLink.ts";
 import styles from "./AppLayout.module.css";
-import { ToastProvider } from "./ToastProvider.tsx";
+import { LoadingAnnouncer } from "./LoadingAnnouncer.tsx";
+import { Toaster } from "./Toast.tsx";
 
 /**
  * What every page shares: the header, the main area and what happens on a page change. Toasts are
@@ -27,7 +28,7 @@ export function AppLayout() {
   const Title = pathname === "/" ? "h1" : "p";
 
   return (
-    <ToastProvider>
+    <LoadingAnnouncer>
       <header className={styles.header}>
         <div className={styles.container}>
           <Title className={styles.title}>
@@ -42,6 +43,7 @@ export function AppLayout() {
         <Outlet />
       </main>
       <ScrollRestoration getKey={scrollKey} />
-    </ToastProvider>
+      <Toaster />
+    </LoadingAnnouncer>
   );
 }

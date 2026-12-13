@@ -3,12 +3,11 @@ import { ApiError } from "../api/client.ts";
 import { deleteJob } from "../api/jobs.ts";
 import type { Job } from "../types/job.ts";
 import { editJobLists, jobsKeys, removeJob } from "./jobsCache.ts";
-import { useToast } from "./useToast.ts";
+import { showToast } from "../components/Toast.tsx";
 
 /** Deletes a job. Not optimistic: the row stays until the server confirms. */
 export function useDeleteJob(job: Job) {
   const queryClient = useQueryClient();
-  const showToast = useToast();
   return useMutation({
     mutationKey: [...jobsKeys.row(job.id), "delete"],
     mutationFn: async () => {

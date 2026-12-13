@@ -68,6 +68,21 @@ export function toast(page: Page, message: string): Locator {
   return page.getByTestId("toast").getByText(message, { exact: true });
 }
 
+/**
+ * How many live regions contain this text. Each would make screen readers read it out, so an
+ * action's message should be in exactly one.
+ */
+export function liveRegionsWith(page: Page, text: string): Promise<number> {
+  return page.evaluate((text) => {
+    const selector = '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
+    const regions = [...document.querySelectorAll(selector)];
+    // Nested regions would be counted twice, so count the outermost ones.
+    return regions.filter(
+      (region) => region.textContent?.includes(text) && !region.parentElement?.closest(selector),
+    ).length;
+  }, text);
+}
+
 /** Picks a status from the job's menu. Does not wait for the save: see expectStatusSaved. */
 export async function chooseStatus(page: Page, name: string, label: string): Promise<void> {
   await statusButton(page, name).click();

@@ -1,0 +1,46 @@
+/* Sonner positions and stacks the toasts, and sets their width; these rules give them our look. */
+.toaster {
+  font-family: var(--font-sans);
+}
+
+/* Unstyled toasts get no width from Sonner, except on narrow screens. */
+.item {
+  width: var(--width);
+}
+
+/* The toasts behind the front one show only their edges, so hide what's on them. */
+.item[data-front="false"][data-expanded="false"] .toast > * {
+  opacity: 0;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+/* Grey, because a green tick means "Completed" in this app. */
+.icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+/* One line, so every toast has the same height. The full text stays readable to screen readers. */
+.message {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message strong {
+  font-weight: 600;
+}
