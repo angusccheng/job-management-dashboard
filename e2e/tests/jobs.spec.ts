@@ -9,6 +9,7 @@ import {
   jobNameInput,
   jobRow,
   JOBS_PATH,
+  openCreateForm,
   rowButton,
   statusButton,
   submitJobForm,
@@ -82,6 +83,51 @@ test.describe("creating a job", () => {
     await expect(jobNameInput(page)).toBeHidden();
     await expect(createButton(page)).toBeFocused();
     expect(createRequests).toEqual([{ name }]);
+  });
+
+  test("an empty list offers to create the first job", async ({ page }) => {
+    // The shared database is never empty, so the first page is faked.
+    const isJobList = (url: URL) => url.pathname === JOBS_PATH && !url.searchParams.has("search");
+    await page.route(isJobList, (route) =>
+      route.fulfill({ json: { next: null, previous: null, results: [] } }),
+    );
+    await page.goto("/");
+    const createFirst = page.getByRole("button", { name: "Create your first job", exact: true });
+
+    await createFirst.click();
+    await expect(jobNameInput(page)).toBeFocused();
+
+    // Create is open already: the button brings focus back to it.
+    await jobNameInput(page).fill("Half typed");
+    await createFirst.focus();
+    await createFirst.click();
+    await expect(jobNameInput(page)).toBeFocused();
+    await expect(jobNameInput(page)).toHaveValue("Half typed");
+  });
+
+  test("search and create take turns in the header, and a half-typed name waits", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const searchButton = page.getByRole("button", { name: "Search jobs", exact: true });
+    const search = page.getByRole("combobox", { name: "Search jobs", exact: true });
+
+    // One click is enough, also when an empty Create is in the way.
+    await openCreateForm(page);
+    await searchButton.click();
+    await expect(search).toBeFocused();
+    await expect(jobNameInput(page)).toBeHidden();
+
+    await createButton(page).click();
+    await jobNameInput(page).fill("Half typed");
+    await searchButton.click();
+    await expect(search).toBeFocused();
+    await expect(jobNameInput(page)).toBeHidden();
+
+    await createButton(page).click();
+    await expect(search).toHaveCount(0);
+    await expect(jobNameInput(page)).toBeFocused();
+    await expect(jobNameInput(page)).toHaveValue("Half typed");
   });
 
   const invalidNames = [
