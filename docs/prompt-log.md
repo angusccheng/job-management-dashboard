@@ -1342,3 +1342,196 @@ make test-frontend, make test-backend and make test once, and commit.
 <summary>Background command "Run lint, frontend, backend and E2E tests in turn" completed (exit code 0)</summary>
 </task-notification>
 ````
+
+## 2026-12-14 17:24:45  ·  session `5845e524`
+
+````text
+
+
+<pasted_content id="f199">
+Final pre-submission check. Do NOT change any files; report only. If you find a problem,
+describe it and stop so I can decide.
+
+1. Requirements audit: read docs/assignment.pdf line by line and check every core
+   requirement, deliverable, the five stretch goals, the AI usage guidelines and the
+   evaluation environment rules against the actual repo. Give a table: requirement →
+   met / not met → evidence (file and line, or command output).
+
+2. Run everything on the committed code and paste the real summaries:
+   make lint, make test-frontend, make test-backend, and make test twice.
+
+3. Evaluator simulation: clone the repo (committed files only) into a fresh docker:dind
+   container with an empty image cache, add only make and bash, and run `make test`
+   there. Report the result and duration, then clean up everything it created. Don't
+   touch my main jobdash stack.
+
+4. README accuracy: confirm the test counts, make targets, ports, file paths and links in
+   README.md match reality (compare against the outputs from step 2). Check README.md,
+   CLAUDE.md and docs/ai-log.md for leftover TODOs, placeholders, broken relative links or
+   images, and stale statements.
+
+5. Repo hygiene: git status is clean (docs/prompt-log.md may have new lines from this
+   session; just report it). Nothing that shouldn't be committed (assignment.pdf, .env,
+   node_modules, build output, test results). Never git push.
+
+End with a short verdict: ready to submit, or the exact list of issues.
+</pasted_content id="f199">
+
+````
+
+## 2026-12-14 17:24:54  ·  session `7fc7efe8`
+
+````text
+
+
+<pasted_content id="28d2">
+Final pre-submission check. Do NOT change any files; report only. If you find a problem,
+describe it and stop so I can decide.
+
+1. Requirements audit: read docs/assignment.pdf line by line and check every core
+   requirement, deliverable, the five stretch goals, the AI usage guidelines and the
+   evaluation environment rules against the actual repo. Give a table: requirement →
+   met / not met → evidence (file and line, or command output).
+
+2. Run everything on the committed code and paste the real summaries:
+   make lint, make test-frontend, make test-backend, and make test twice.
+
+3. Evaluator simulation: clone the repo (committed files only) into a fresh docker:dind
+   container with an empty image cache, add only make and bash, and run `make test`
+   there. Report the result and duration, then clean up everything it created. Don't
+   touch my main jobdash stack.
+
+4. README accuracy: confirm the test counts, make targets, ports, file paths and links in
+   README.md match reality (compare against the outputs from step 2). Check README.md,
+   CLAUDE.md and docs/ai-log.md for leftover TODOs, placeholders, broken relative links or
+   images, and stale statements.
+
+5. Repo hygiene: git status is clean (docs/prompt-log.md may have new lines from this
+   session; just report it). Nothing that shouldn't be committed (assignment.pdf, .env,
+   node_modules, build output, test results). Never git push.
+
+End with a short verdict: ready to submit, or the exact list of issues.
+</pasted_content id="28d2">
+
+````
+
+## 2026-12-14 17:25:46  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bh0ktcvif</task-id>
+<tool-use-id>toolu_01NHBSgD9DqJNb75pUp6r5JG</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/7fc7efe8-b825-4f58-8a97-7e27552d5358/tasks/bh0ktcvif.output</output-file>
+<status>failed</status>
+<summary>Background command "Run lint, unit tests and make test twice in sequence" failed with exit code 1</summary>
+</task-notification>
+````
+
+## 2026-12-14 17:27:35  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>b71gbq5ao</task-id>
+<tool-use-id>toolu_01WQ2bUik8hScLKL9JNG9oH4</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/7fc7efe8-b825-4f58-8a97-7e27552d5358/tasks/b71gbq5ao.output</output-file>
+<status>completed</status>
+<summary>Background command "Run lint, unit tests and make test twice in sequence" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-14 17:30:44  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[17:29:35] clone (committed files only)
+[17:29:35] tracked files: 155; prompt-log diff vs working tree: differs
+[17:29:35] start docker:dind
+[17:29:56] apk add make bash</event>
+</task-notification>
+````
+
+## 2026-12-14 17:31:57  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[17:29:57] make test START
+[17:31:56] make test END rc=0 secs=119</event>
+</task-notification>
+````
+
+## 2026-12-14 17:32:00  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[17:31:56] make build / up / stop / clean</event>
+</task-notification>
+````
+
+## 2026-12-14 17:32:09  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[17:31:57] make build rc=0
+[17:32:09] make up rc=0</event>
+</task-notification>
+````
+
+## 2026-12-14 17:32:11  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[17:32:10] make stop rc=0</event>
+</task-notification>
+````
+
+## 2026-12-14 17:32:11  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[17:32:10] make clean rc=0</event>
+</task-notification>
+````
+
+## 2026-12-14 17:32:16  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[17:32:10] cleanup</event>
+</task-notification>
+````
+
+## 2026-12-14 17:32:16  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>b5sa0wez8</task-id>
+<tool-use-id>toolu_01ViHxL4BoP3VuTuRPyZnFML</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anguscheng-Downloads-job-management-dashboard/7fc7efe8-b825-4f58-8a97-7e27552d5358/tasks/b5sa0wez8.output</output-file>
+<status>completed</status>
+<summary>Background command "Run make test in a fresh Docker-in-Docker container" completed (exit code 0)</summary>
+</task-notification>
+````
+
+## 2026-12-14 17:50:43  ·  session `7fc7efe8`
+
+````text
+<task-notification>
+<task-id>bzbz2tsih</task-id>
+<summary>Monitor event: "steps of the docker:dind evaluator simulation"</summary>
+<event>[Monitor expired after 20m with 7 events delivered. Re-arm it if you still need the watch.]</event>
+</task-notification>
+````
