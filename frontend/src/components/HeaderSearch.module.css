@@ -111,6 +111,17 @@
   white-space: nowrap;
 }
 
+/* "ID 59" before the name of the job a search names by its ID */
+.idLabel {
+  margin-right: var(--space-2);
+  padding: 0 0.3125rem;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Phones have no keyboard for the hint, and small windows no room. */
 @media (max-width: 40rem), (pointer: coarse) {
   .shortcut {

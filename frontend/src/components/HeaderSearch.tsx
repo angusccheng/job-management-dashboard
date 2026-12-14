@@ -36,7 +36,8 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * The header's search bar. It finds jobs by name, newest first, and Enter or a click opens one.
+ * The header's search bar. It finds jobs by name, newest first, and Enter or a click opens one. Text
+ * that looks like an ID ("59", "#59", "ID 59") also finds the job with that ID, listed first.
  * Its results open on a click in the bar, on typing, and on ⌘K (Ctrl K) or "/" from anywhere,
  * except while a dialog or a menu is open.
  */
@@ -50,14 +51,16 @@ export function HeaderSearch() {
   const navigate = useNavigate();
   const location = useLocation();
   const search = useJobSearch(input, isOpen);
-  const { results } = search;
+  const { results, idMatch } = search;
+  // The ID match first, then the name matches. The API never lists a job in both.
+  const matches = results && (idMatch ? [idMatch, ...results] : results);
 
   // New results start with the first one highlighted, so Enter opens the top match.
-  const resultIds = results?.map((job) => job.id).join(",");
+  const resultIds = matches?.map((job) => job.id).join(",");
   const [shownResultIds, setShownResultIds] = useState(resultIds);
   if (shownResultIds !== resultIds) {
     setShownResultIds(resultIds);
-    setSelected(results?.[0] ? String(results[0].id) : "");
+    setSelected(matches?.[0] ? String(matches[0].id) : "");
   }
 
   // cmdk always marks its field as expanded, and its own value comes after ours, so the attribute
@@ -181,7 +184,7 @@ export function HeaderSearch() {
             <p className={status.isVisible ? styles.message : "visually-hidden"} aria-live="polite">
               {status.text}
             </p>
-            {search.error && search.isLongEnough && (
+            {search.error && search.isSearchable && (
               // Enter here belongs to the button. The search's own Enter handling (ours and
               // cmdk's) is for the results, and would cancel the click.
               <div className={styles.retry} onKeyDown={(event) => event.stopPropagation()}>
@@ -193,7 +196,7 @@ export function HeaderSearch() {
               label="Search results"
               data-stale={(results && !search.isCurrent) || undefined}
             >
-              {results?.map((job) => (
+              {matches?.map((job) => (
                 <Command.Item
                   key={job.id}
                   value={String(job.id)}
@@ -201,14 +204,17 @@ export function HeaderSearch() {
                   onSelect={() => openJob(job.id)}
                 >
                   <StatusIcon status={job.current_status} />
-                  <span className={styles.name}>{job.name}</span>
+                  <span className={styles.name}>
+                    {job.id === idMatch?.id && <span className={styles.idLabel}>ID {job.id}</span>}
+                    {job.name}
+                  </span>
                   <StatusBadge status={job.current_status} />
                 </Command.Item>
               ))}
             </Command.List>
             {results && search.hasMore && (
               <p className={styles.more}>
-                Showing the {SEARCH_LIMIT} newest matches. Keep typing to narrow them down.
+                Showing the {SEARCH_LIMIT} newest name matches. Keep typing to narrow them down.
               </p>
             )}
           </div>
@@ -223,8 +229,9 @@ function searchStatus(search: ReturnType<typeof useJobSearch>): {
   text: string;
   isVisible: boolean;
 } {
-  if (!search.isLongEnough) {
-    const text = `Type at least ${SEARCH_MIN_LENGTH} characters to search job names.`;
+  if (!search.isSearchable) {
+    // One line: a taller panel would cover the toolbar's buttons.
+    const text = `Type at least ${SEARCH_MIN_LENGTH} characters, or a job's ID.`;
     return { text, isVisible: true };
   }
   if (search.error) {
@@ -233,16 +240,16 @@ function searchStatus(search: ReturnType<typeof useJobSearch>): {
   if (!search.results) {
     return { text: "Searching…", isVisible: true };
   }
-  if (search.results.length === 0) {
+  if (search.results.length === 0 && !search.idMatch) {
     return search.isCurrent
       ? { text: `No jobs match “${search.term}”.`, isVisible: true }
       : { text: "Searching…", isVisible: true };
   }
   const count = search.results.length;
-  return {
-    text: search.hasMore
-      ? `More than ${count} jobs found. Showing the ${count} newest.`
-      : `${count} ${count === 1 ? "job" : "jobs"} found.`,
-    isVisible: false,
-  };
+  const byName = search.hasMore
+    ? `More than ${count} jobs found. Showing the ${count} newest.`
+    : `${count} ${count === 1 ? "job" : "jobs"} found.`;
+  if (!search.idMatch) return { text: byName, isVisible: false };
+  const byId = `Job ID ${search.idMatch.id} found.`;
+  return { text: count === 0 ? byId : `${byId} By name: ${byName}`, isVisible: false };
 }

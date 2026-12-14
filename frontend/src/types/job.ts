@@ -55,6 +55,11 @@ export interface JobsPage {
   next: string | null;
   previous: string | null;
   results: Job[];
+  /**
+   * Only with `search`: the job the text names by ID ("59", "#59", "ID 59"), on the first page, or
+   * null. It is never also in `results`.
+   */
+  id_match?: Job | null;
 }
 
 /** What identifies a job list. An absent field means the default: every status, newest first. */

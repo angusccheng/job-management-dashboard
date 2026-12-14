@@ -49,7 +49,9 @@ a longer history.
 - **Filter and sort:** the status links and the Sort menu above the list. The view is in the URL, so
   a reload, Back or a shared link keeps it.
 - **Search:** the bar in the header, or ⌘K / Ctrl K or "/". From three letters it shows the ten
-  newest matches. Arrows and Enter, or a click, open the job.
+  newest jobs whose name contains the text. An ID ("59", "#59" or "ID 59") works from the first digit:
+  the job with that ID comes first, labelled "ID 59", then the names that contain the text, so "#59"
+  also finds a job named "Run #59". Arrows and Enter, or a click, open the job.
 - **A job's page:** click its name. It shows the job, its full status history with how long each
   status lasted, and the same status and delete controls. "Back to jobs" returns to the same view
   and scroll position.
@@ -176,7 +178,8 @@ A job looks like this:
 - A job's page: its history grows with each change, deleting from it, and the way back keeps the view.
 - Missing jobs and unknown URLs show a 404 page.
 - Search: opening it by click and shortcut, keyboard choice, repeated names, no results, an error
-  with Retry by mouse and keyboard, and Enter ignored while results are out of date.
+  with Retry by mouse and keyboard, Enter ignored while results are out of date, and search by ID
+  ("ID 59" and Enter opens it; a number lists the job with that ID first).
 - The create row: opening without submitting, a draft that survives, and closing on a click elsewhere
   without taking that click.
 
@@ -214,8 +217,9 @@ million status entries. The scripts and instructions are in [`perf/`](perf/READM
   change, because the job may no longer belong there or may have moved (see the limits below).
 - **Going back doesn't reload the list.** Lists count as fresh for 30 seconds, so returning from a job's page
   shows the same rows at the same scroll position, without a request.
-- **Search asks for little.** The header's search waits for three letters and a 200 ms pause in typing, then
-  asks for the 10 newest matches. Its results are never reused from an earlier search, because statuses change.
+- **Search asks for little.** The header's search waits for three letters (or an ID's first digit) and a 200 ms
+  pause in typing, then asks for the 10 newest matches. An ID adds one primary-key lookup. Its results are never
+  reused from an earlier search, because statuses change.
 - **The first download is split.** React and the router are a file of their own (318 kB, 100 kB gzipped), which
   browsers can keep across releases, and the app is another (254 kB, 80 kB gzipped). The job page and the 404
   page load when first needed, and the list fetches the job page while the browser is idle. Every file is under

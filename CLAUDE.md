@@ -103,7 +103,8 @@ CSS custom properties.
 │       │                     # StatusMenu, RadioMenu, StatusHistory, DeleteJobButton, Toast, Notice,
 │       │                     # Spinner, ...
 │       ├── pages/            # JobsPage, JobDetailPage, NotFoundPage, CrashPage, lazyPages.ts
-│       ├── utils/            # listParams.ts, listLink.ts, time.ts, pointerInput.ts
+│       ├── utils/            # listParams.ts, listLink.ts, time.ts, pointerInput.ts,
+│       │                     # searchTerm.ts
 │       ├── styles/           # tokens.css (CSS variables), global.css,
 │       │                     # input.module.css (text fields)
 │       └── **/*.test.ts(x)   # Vitest unit tests, next to what they test (`make test-frontend`)
@@ -326,7 +327,10 @@ like an id adds one primary-key lookup before it (`assertNumQueries(2)`).
   inside (not on phones, and gone once there is text). A click in the bar, typing, ⌘K / Ctrl K, or
   "/" when not typing opens the results; not while a dialog or menu is open. From 3 characters and
   a 200 ms pause it asks `/api/jobs/?search=…&page_size=10` (newest first) and says when there are
-  more. Arrows and Enter or a click open the job. Escape clears, then closes the results; focus
+  more. An ID ("59", "#59", "ID 59", `utils/searchTerm.ts`, the backend's rule) searches from its
+  first digit: the response's `id_match` comes first, labelled "ID 59", then the name matches. The
+  hint stays on one line at desktop widths, or the panel covers the toolbar's buttons. Arrows and
+  Enter or a click open the job. Escape clears, then closes the results; focus
   stays in the bar, where typing reopens them. A press elsewhere (on pointer down), or Tab out,
   closes them and empties the bar. Enter does nothing while the results are for an earlier term
   (`data-stale` on the list). cmdk settings: `shouldFilter={false}`, items valued by job id
@@ -427,8 +431,9 @@ like an id adds one primary-key lookup before it (`assertNumQueries(2)`).
   9. Delete from a job's page → back on the list, with a toast.
   10. A missing job and an unknown URL → a 404 page with a way back.
   11. Search → by click, Ctrl K and "/"; arrows and Enter open a job (also one of two with the same
-      name); no results, an error with Retry (by click, and by Tab and Enter), and Enter ignored
-      while results are stale.
+      name); no results, an error with Retry (by click, and by Tab and Enter), Enter ignored
+      while results are stale; "ID <id>" and Enter opens that job, and a number (or "#<id>") lists
+      the job with that ID first, then names containing it.
   12. Create: New job opens the row without submitting it (even on a double-click), a draft survives
       Escape, a search and a click elsewhere, an empty row closes on a click elsewhere without
       stealing that click, and the empty list's button opens the row.

@@ -74,6 +74,55 @@ test("finds jobs by name, and the keyboard opens the one chosen", async ({ page,
   await expect(filterChip(page, "Pending")).toHaveAttribute("aria-current", "true");
 });
 
+test('"ID <id>" finds the job with that ID, and Enter opens it', async ({ page, request }) => {
+  const job = await createJobViaApi(request, `By id ${uniqueWord()}`);
+  await page.goto("/");
+  await waitForJobList(page);
+
+  await searchField(page).click();
+  await searchField(page).fill(`ID ${job.id}`);
+
+  const first = resultList(page).getByRole("option").first();
+  await expect(first).toContainText(`ID ${job.id}`);
+  await expect(first).toContainText(job.name);
+  await expect(first).toHaveAttribute("aria-selected", "true");
+  await expect(resultList(page)).not.toHaveAttribute("data-stale");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`/jobs/${job.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: job.name })).toBeVisible();
+});
+
+test("a number lists the job with that ID first, then the names containing it", async ({
+  page,
+  request,
+}) => {
+  const target = await createJobViaApi(request, `Target ${uniqueWord()}`);
+  const run = await createJobViaApi(request, `Run #${target.id} ${uniqueWord()}`);
+  await page.goto("/");
+  await waitForJobList(page);
+  await searchField(page).click();
+
+  // From the first digit: an ID needs no 3 characters.
+  await searchField(page).fill(String(target.id));
+  const options = resultList(page).getByRole("option");
+  await expect(options.first()).toContainText(`ID ${target.id}`);
+  await expect(options.first()).toContainText(target.name);
+  await expect(result(page, run.name)).toBeVisible();
+  // Its own name may contain the number too, but it is listed once, as the ID match.
+  await expect(result(page, target.name)).toHaveCount(1);
+
+  // "#<id>" finds the same job by ID, and the job named "Run #<id>" by name.
+  const answered = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return isSearchRequest(url) && url.searchParams.get("search") === `#${target.id}`;
+  });
+  await searchField(page).fill(`#${target.id}`);
+  await answered;
+  await expect(resultList(page)).not.toHaveAttribute("data-stale");
+  await expect(options.first()).toContainText(`ID ${target.id}`);
+  await expect(result(page, run.name)).toBeVisible();
+});
+
 test("opens with its shortcuts, and Escape clears, then closes", async ({ page }) => {
   await page.goto("/");
   // A key sent before the shortcut listener exists would be lost.
@@ -82,7 +131,7 @@ test("opens with its shortcuts, and Escape clears, then closes", async ({ page }
   await page.keyboard.press("ControlOrMeta+K");
   await expect(searchField(page)).toBeFocused();
   await searchField(page).fill("ab");
-  const hint = page.getByText("Type at least 3 characters to search job names.");
+  const hint = page.getByText("Type at least 3 characters, or a job's ID.");
   await expect(hint).toBeVisible();
   // Home and End move the cursor, as in any field.
   await page.keyboard.press("Home");
