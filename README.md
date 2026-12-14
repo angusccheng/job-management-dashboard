@@ -319,15 +319,15 @@ Model: **TODO (author)**.
 - [`CLAUDE.md`](CLAUDE.md) is a standing brief that every session reads first: the hard constraints
   (the clean-machine rule for `make test`, DockerHub images only, no `.env` needed), the API contract,
   conventions, and a definition of done.
-- The work went in phases, from a prompt playbook ([`docs/prompts.md`](docs/prompts.md)). Phase 0 was a
-  walking skeleton: a fresh clone passing `make test` with one trivial test, before any features.
+- The work went in phases, each started by a prompt. A hook saved every prompt as I sent it, in
+  [`docs/prompt-log.md`](docs/prompt-log.md). Phase 0 was a walking skeleton: a fresh clone passing
+  `make test` with one trivial test, before any features.
 - Every phase after that started in plan mode. I read each plan before any code was written, and
   corrected it where needed.
 - Claude Code had to paste real command output before calling anything done, test each new check by
   breaking the code on purpose, commit in small steps, and never push.
 - At the end of each phase it wrote what it did, what it got wrong, and what was left unverified to
-  [`docs/ai-log.md`](docs/ai-log.md). A hook saves my raw prompts in
-  [`docs/prompt-log.md`](docs/prompt-log.md).
+  [`docs/ai-log.md`](docs/ai-log.md).
 
 **How the prompts were refined.** Mostly by correcting plans before implementation:
 

@@ -10,8 +10,9 @@ Claude appends a section per phase; **you** add your own notes under "My notes" 
   (CLAUDE.md, Makefile, Compose, Dockerfiles). Claude Code for implementation.
 - **Model:** _fill in (e.g. Claude Opus 5.5)_
 - **Approach:** a written brief (`CLAUDE.md`) with hard constraints, an API contract and a
-  definition of done. Phased prompts (`docs/prompts.md`), plan mode before each phase, small
-  commits, and verification with `make test` after every phase.
+  definition of done. Phased prompts (from a playbook, deleted on 14 Dec; the prompts as sent are
+  in [`prompt-log.md`](./prompt-log.md)), plan mode before each phase, small commits, and
+  verification with `make test` after every phase.
 - **Why this approach:** _your words. E.g. "The evaluator's first step is `make test` on a
   clean machine, so I made that constraint explicit up front and built a walking skeleton
   before any features."_
@@ -632,9 +633,10 @@ mine, and your four are unchanged. Your app was already running, so I left it up
   price of a tested, accessible menu.
 - **Tooltips are plain CSS,** because only the dropdown package was approved. They don't appear on
   touch screens.
-- **CLAUDE.md §4 and §9 and `docs/prompts.md` now match this design** (you approved this
-  afterwards). §9 also lists the accessible names and the `aria-busy` save signal for Phase 3. The
-  Phase 2 prompt keeps its original wording, with a note under it, because it has already been used.
+- **CLAUDE.md §4 and §9 and the prompt playbook (deleted on 14 Dec) now match this design** (you
+  approved this afterwards). §9 also lists the accessible names and the `aria-busy` save signal for
+  Phase 3. The Phase 2 prompt keeps its original wording, with a note under it, because it has
+  already been used.
 
 ### My notes
 

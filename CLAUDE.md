@@ -73,7 +73,7 @@ CSS custom properties.
 ├── docs/
 │   ├── ai-log.md             # curated AI write-up (phases, mistakes, decisions)
 │   ├── prompt-log.md         # raw prompts, appended automatically by a hook (do not edit)
-│   ├── prompts.md            # the phased prompt playbook
+│   ├── screenshots/          # the README's screenshots
 │   └── assignment.pdf        # git-ignored
 ├── perf/                     # measurement scripts behind the README's numbers (own README)
 ├── backend/
@@ -435,8 +435,9 @@ filter. The tests assert this with `assertNumQueries(1)`.
 
 - **Plan first** for anything bigger than a small fix: list files to touch, approach and
   risks, then implement.
-- Work in the phases in `docs/prompts.md`. Make small, focused commits using Conventional
-  Commits (`feat(backend): ...`, `test(e2e): ...`). **Never `git push`.**
+- Work in phases, one prompt each (`docs/ai-log.md` has a section per phase). Make small,
+  focused commits using Conventional Commits (`feat(backend): ...`, `test(e2e): ...`).
+  **Never `git push`.**
 - After each phase, run what applies (`make test`, `make test-backend`, `make test-frontend`,
   `make lint`) and report the real output.
 - **AI log duty.** At the end of each phase, append a section to `docs/ai-log.md` with: the
