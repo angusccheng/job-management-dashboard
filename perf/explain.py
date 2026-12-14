@@ -114,7 +114,8 @@ def explain_api(plans: bool) -> None:
         ("FAILED + ordering=name, row 60,000",
          api_sql(deep_url(60_000, status="FAILED", ordering="name"))),
         ("search=protein (about 1 job in 15)", api_sql(list_url(search="protein"))),
-        ("search=#12345 (a few jobs)", api_sql(list_url(search="#12345"))),
+        # An id search: the id lookup, then this scan (no name contains "#12345")
+        ("search=#12345 (an id, no name match)", api_sql(list_url(search="#12345"), expected=2)),
         ("search=zzz (no match)", api_sql(list_url(search="zzz"))),
         # Two queries: the job (for the 404), then its history, which is the one explained here.
         ("one job's status history", api_sql(statuses_url(), expected=2)),

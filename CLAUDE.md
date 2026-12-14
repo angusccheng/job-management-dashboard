@@ -228,7 +228,7 @@ All endpoints are under `/api/`, use JSON, and return DRF's default error shapes
 | `page_size` | default 50, capped at 200 | non-integer or ≤ 0 falls back to 50 (DRF's leniency) |
 | `status` | one of the choices | 400 `{"status": [...]}` |
 | `ordering` | `-created_at` (default), `created_at`, `name`, `-name` | 400 `{"ordering": [...]}` |
-| `search` | name icontains | n/a; note it is not index-friendly at scale |
+| `search` | name icontains, on the text as typed. Text that looks like an id ("59", "#59", "ID 59", any case, optional space, up to 18 digits) also finds that job, as `id_match` | n/a; note it is not index-friendly at scale |
 
 **Pagination:** a custom keyset class, `jobs/pagination.py` (`JobKeysetPagination`). It owns
 ordering as well as paging, because a cursor only makes sense for the ordering it was made with.
@@ -242,6 +242,9 @@ ordering as well as paging, because a cursor only makes sense for the ordering i
 - **Cost:** no `COUNT(*)`, constant cost on deep pages, and stable when rows are inserted
   concurrently.
 - **Response:** `{"next": url|null, "previous": url|null, "results": [...]}`.
+  - With `search`, it also has `"id_match": Job|null`: the job the text names by id, on the first
+    page only (no cursor), if the other filters (a status) allow it. That job is never also in
+    `results`, on any page. Otherwise null. This is how the header search shows an ID match first.
   - `next` and `previous` are **relative** URLs (`/api/jobs/?cursor=…`). nginx doesn't forward
     the browser's `Host`, so the app works at any address without touching `ALLOWED_HOSTS`, and
     Django sees the host as `backend:8000`. Absolute URLs would point there. Clients should use
@@ -251,7 +254,8 @@ ordering as well as paging, because a cursor only makes sense for the ordering i
 - **Never** fall back to offset pagination.
 
 The list endpoint runs exactly **one** SQL query per page, whatever the page size, cursor or
-filter. The tests assert this with `assertNumQueries(1)`.
+filter. The tests assert this with `assertNumQueries(1)`. The first page of a search that looks
+like an id adds one primary-key lookup before it (`assertNumQueries(2)`).
 
 ## 8. Backend conventions
 

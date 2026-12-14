@@ -89,7 +89,8 @@ def reads() -> None:
     measure("FAILED + ordering=name, from row 60,000",
             following_pages(deep_url(60_000, status="FAILED", ordering="name")))  # fmt: skip
     measure("search=protein (about 1 job in 15)", same_page(list_url(search="protein")))
-    measure("search=#12345 (a few jobs)", same_page(list_url(search="#12345")), SLOW_SAMPLES)
+    measure("search=#12345 (an id, no name match)",
+            same_page(list_url(search="#12345")), SLOW_SAMPLES)  # fmt: skip
     measure("search=zzz (no match)", same_page(list_url(search="zzz")), SLOW_SAMPLES)
     measure("one job's status history", same_page(statuses_url()))
 

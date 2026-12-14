@@ -535,8 +535,113 @@ class FilterApiTests(APITestCase):
         )
 
 
+def rename(job: Job, name: str) -> None:
+    Job.objects.filter(pk=job.pk).update(name=name)
+
+
+class SearchByIdTests(APITestCase):
+    """A search that looks like an id also finds that job, first, as `id_match`."""
+
+    def search(self, text: str, **params: Any) -> dict[str, Any]:
+        response = self.client.get(LIST_URL, {"search": text, **params})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.json()
+
+    def test_a_number_finds_that_job_and_the_names_containing_it(self) -> None:
+        target, named, _ = make_jobs(["Protein folding", "placeholder", "Climate ensemble"])
+        rename(named, f"Batch {target.pk}")
+
+        body = self.search(str(target.pk))
+
+        self.assertEqual(body["id_match"]["id"], target.pk)
+        self.assertEqual(set(body["id_match"]), JOB_FIELDS)
+        self.assertEqual([j["id"] for j in body["results"]], [named.pk])
+
+    def test_hash_and_id_prefixes_in_any_case(self) -> None:
+        (target,) = make_jobs(["Protein folding"])
+        pk = target.pk
+
+        for text in (f"#{pk}", f"ID {pk}", f"id{pk}", f"Id  {pk}", f"# {pk}", f"  #{pk} "):
+            with self.subTest(text=text):
+                self.assertEqual(self.search(text)["id_match"]["id"], pk)
+
+    def test_hash_also_finds_a_name_containing_it(self) -> None:
+        target, run, _ = make_jobs(["Fluid dynamics", "placeholder", "Nightly ETL"])
+        rename(run, f"Run #{target.pk}")
+
+        body = self.search(f"#{target.pk}")
+
+        self.assertEqual(body["id_match"]["id"], target.pk)
+        self.assertEqual([j["id"] for j in body["results"]], [run.pk])
+
+    def test_no_such_id_leaves_the_name_matches(self) -> None:
+        (named,) = make_jobs(["placeholder"])
+        missing = named.pk + 1000
+        rename(named, f"Run {missing}")
+
+        body = self.search(str(missing))
+
+        self.assertIsNone(body["id_match"])
+        self.assertEqual([j["id"] for j in body["results"]], [named.pk])
+
+    def test_a_job_matching_both_ways_appears_once_as_the_id_match(self) -> None:
+        (target,) = make_jobs(["placeholder"])
+        rename(target, f"Run {target.pk}")
+
+        body = self.search(str(target.pk))
+
+        self.assertEqual(body["id_match"]["id"], target.pk)
+        self.assertEqual(body["results"], [])
+
+    def test_plain_text_has_no_id_match_and_other_lists_no_field(self) -> None:
+        make_jobs(["Fluid dynamics"])
+
+        self.assertIsNone(self.search("fluid")["id_match"])
+        self.assertIsNone(self.search("ID")["id_match"])
+        self.assertNotIn("id_match", self.client.get(LIST_URL).json())
+
+    def test_the_other_filters_apply_to_the_id_match(self) -> None:
+        (target,) = make_jobs(["Pending job"])
+
+        self.assertIsNone(self.search(str(target.pk), status="RUNNING")["id_match"])
+        self.assertEqual(self.search(str(target.pk), status="PENDING")["id_match"]["id"], target.pk)
+
+    def test_only_the_first_page_has_it_and_no_page_repeats_it(self) -> None:
+        target, *named = make_jobs(["placeholder"] * 4)
+        for job in [target, *named]:
+            rename(job, f"Run {target.pk}")
+
+        first = self.search(str(target.pk), page_size=2)
+        second = self.client.get(first["next"]).json()
+
+        self.assertEqual(first["id_match"]["id"], target.pk)
+        self.assertIsNone(second["id_match"])
+        ids = [j["id"] for j in first["results"] + second["results"]]
+        self.assertEqual(ids, [job.pk for job in reversed(named)])
+
+    def test_a_number_too_long_for_an_id_is_only_a_name_search(self) -> None:
+        body = self.search("9" * 19)
+
+        self.assertIsNone(body["id_match"])
+        self.assertEqual(body["results"], [])
+
+
 class ListQueryCountTests(APITestCase):
-    """The list endpoint runs one SQL query whatever the page size, cursor or filter."""
+    """The list endpoint runs one SQL query whatever the page size, cursor or filter, and one
+    more on the first page of a search that looks like an id."""
+
+    def test_a_search_by_id_adds_one_query_to_the_first_page_only(self) -> None:
+        jobs = make_jobs([f"job {i}" for i in range(6)])
+        text = f"#{jobs[0].pk}"
+        for job in jobs:
+            rename(job, f"Run {text}")
+
+        with self.assertNumQueries(2):  # the id lookup, then the page of name matches
+            first = self.client.get(LIST_URL, {"search": text, "page_size": 2})
+        with self.assertNumQueries(1):
+            self.client.get(first.json()["next"])
+        with self.assertNumQueries(1):
+            self.client.get(LIST_URL, {"search": "run", "page_size": 2})
 
     def test_query_count_does_not_grow_with_rows(self) -> None:
         for total in (5, 50):

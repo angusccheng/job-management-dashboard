@@ -137,6 +137,9 @@ A job looks like this:
 - **List parameters:** `status` (one of the five), `ordering` (`-created_at`, the default,
   `created_at`, `name` or `-name`) and `search` (part of the name, any case). An unknown status or
   ordering is a 400. A cursor only works with the ordering it came from.
+- **Search by ID:** with `search`, the response also has `id_match`. When the text looks like an ID
+  ("59", "#59" or "ID 59"), that's the job with that ID, on the first page; it's left out of
+  `results`, which hold the name matches for the text as typed. Otherwise it's null.
 - **Every status change is recorded.** A PATCH with `status_type` always adds a history entry, even
   for the status the job already has. A PATCH with only `name` renames the job and records no status:
   a rename isn't a status update. The UI doesn't rename jobs.
