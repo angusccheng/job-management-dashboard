@@ -13,6 +13,7 @@ Only `make`, `docker` and `docker compose` v2 (plus `bash`). Nothing else is ins
 ```bash
 make test    # build everything, start a fresh isolated stack, run the E2E tests, tear down
 make up      # run the app at http://localhost:3000
+make seed    # add 200 sample jobs to it (make seed COUNT=1000 for more)
 make stop    # stop containers (data kept)
 make clean   # remove containers, volumes, networks and built images
 ```
@@ -21,6 +22,7 @@ make clean   # remove containers, volumes, networks and built images
 |---|---|
 | `make build` | Builds the backend, frontend and e2e images |
 | `make up` | Starts db + backend + frontend and waits until all are healthy |
+| `make seed` | Adds `COUNT` sample jobs (200 by default) with random status histories to the app started by `make up`. `make test` uses its own stack and never sees them |
 | `make test` | Runs the Playwright E2E suite against a **fresh, isolated** stack (project `jobdash-test`, on a free port Docker picks). Exits non-zero on failure, and then copies the report and traces to `e2e/playwright-report` and `e2e/test-results`. Fails with the logs if the stack isn't healthy within `STARTUP_TIMEOUT` seconds (300). `KEEP_STACK=1 make test` leaves it running on port 3100 for debugging. |
 | `make stop` | Stops running containers |
 | `make clean` | Removes containers, volumes, networks and locally built images for all stacks |
@@ -32,7 +34,10 @@ make clean   # remove containers, volumes, networks and built images
 
 ## Using the app
 
-Open http://localhost:3000 after `make up`.
+Open http://localhost:3000 after `make up`. To try the filters, sort, search and status history
+straight away, run `make seed` as well. It adds 200 sample jobs from the last 90 days
+(`make seed COUNT=1000` for more), and about 7% of them failed and were retried, so their pages show
+a longer history.
 
 - **The list** shows the newest jobs first, each with its status, id and age. Scrolling loads more.
 - **Create:** "New job", at the right of the toolbar, opens a row with a "Job name" field. Enter or

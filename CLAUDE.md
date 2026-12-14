@@ -271,7 +271,9 @@ filter. The tests assert this with `assertNumQueries(1)`.
 - Run them with `make test-backend` (runs inside Docker against Postgres). It first runs
   `makemigrations --check`, so a model change without a migration fails the target.
 - `seed_jobs --count N` management command: `bulk_create` in batches of about 10k, with
-  realistic random statuses and timestamps. Used to show performance work.
+  realistic random statuses and timestamps. Each status lasts 1 min to 10 h, and about 7% of jobs
+  fail and are retried. Used for the performance work, and by `make seed COUNT=N` (default 200),
+  which seeds the stack from `make up` and prints a message if it isn't running.
 
 ## 9. Frontend conventions
 

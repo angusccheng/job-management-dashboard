@@ -12,6 +12,8 @@ UNIT_PROJECT  ?= jobdash-unit
 KEEP_STACK    ?= 0
 # Seconds make test waits for the stack to become healthy before it fails with the logs
 STARTUP_TIMEOUT ?= 300
+# Jobs make seed adds to the running app
+COUNT         ?= 200
 
 # Main stack (make up / stop / clean)
 DC      := FRONTEND_PORT=$(APP_PORT) $(COMPOSE) -f docker-compose.yml
@@ -30,7 +32,7 @@ E2E_DEV_IMAGE      := jobdash-dev-e2e
 
 BASE_IMAGES := postgres:17-alpine python:3.13-slim node:22-alpine node:22-bookworm nginx:stable-alpine
 
-.PHONY: help build up test stop clean logs ps pull test-backend test-frontend lint dev-backend
+.PHONY: help build up seed test stop clean logs ps pull test-backend test-frontend lint dev-backend
 
 help: ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -44,6 +46,13 @@ up: ## Start db + backend + frontend and wait until healthy (http://localhost:30
 	@echo ""
 	@echo "  Job dashboard running at http://localhost:$(APP_PORT)"
 	@echo ""
+
+seed: ## Add COUNT random jobs (default 200) to the app started by make up: make seed COUNT=1000
+	@if [ -z "$$($(DC) ps -q --status running backend 2>/dev/null)" ]; then \
+	  echo "!! The app isn't running. Start it with 'make up', then run 'make seed' again."; \
+	  exit 1; \
+	fi
+	$(DC) exec -T backend python manage.py seed_jobs --count $(COUNT)
 
 test: ## Run Playwright E2E tests against a fresh, isolated stack (KEEP_STACK=1 to keep it up)
 	@set -uo pipefail; \

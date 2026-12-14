@@ -25,6 +25,10 @@ time pc exec -T backend python manage.py seed_jobs --count 1000000 --seed 42
 pc exec -T db psql -U jobs -d jobs -c 'VACUUM ANALYZE'
 ```
 
+The README's figures were measured before `seed_jobs` added retry histories (14 Dec). The same
+command now makes different jobs, with about 2.7 million status entries instead of 2.5 million
+(worked out from the path weights, not measured).
+
 Table and index sizes:
 
 ```bash
