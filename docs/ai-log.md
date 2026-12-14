@@ -1,21 +1,29 @@
 # AI usage log
 
-Working notes that become the README's "AI usage & prompt engineering" section.
-Raw prompts are captured automatically in [`prompt-log.md`](./prompt-log.md).
-Claude appends a section per phase; **you** add your own notes under "My notes" each time.
+The detailed record behind the README's "AI usage and prompt engineering" section. It's long on
+purpose: after each phase, Claude Code wrote what it did, the real command output, what went wrong
+and how it was fixed, and what was left unverified. My own notes close each phase.
+
+**A note on voice:** the phase sections were written by Claude Code and addressed to me, so in them
+"I" is Claude Code and "you" is me, the author. The headings and "My notes" are mine.
+
+**For a summary, read the README's AI section instead.** The prompts I actually sent are in
+[`prompt-log.md`](./prompt-log.md), recorded automatically by a hook.
 
 ## Setup
 
 - **Tools:** Claude (chat) for reading the brief, planning and producing the starter kit
   (CLAUDE.md, Makefile, Compose, Dockerfiles). Claude Code for implementation.
-- **Model:** _fill in (e.g. Claude Opus 5.5)_
+- **Model:** Claude Opus 5.5, in Claude Code (mostly High or Extra effort) and in Claude chat
+  (Medium effort) for planning, design mockups and reviewing plans.
 - **Approach:** a written brief (`CLAUDE.md`) with hard constraints, an API contract and a
   definition of done. Phased prompts (from a playbook, deleted on 14 Dec; the prompts as sent are
   in [`prompt-log.md`](./prompt-log.md)), plan mode before each phase, small commits, and
   verification with `make test` after every phase.
-- **Why this approach:** _your words. E.g. "The evaluator's first step is `make test` on a
-  clean machine, so I made that constraint explicit up front and built a walking skeleton
-  before any features."_
+- **Why this approach:** the evaluator's first step is `make test` on a clean machine, and if it
+  fails they stop. So I wrote that constraint down before anything else, built a walking skeleton
+  that passed `make test` before any features, and worked in phases so I could review each plan
+  before any code was written.
 
 ## Decisions I made (not the AI)
 
@@ -29,12 +37,12 @@ Claude appends a section per phase; **you** add your own notes under "My notes" 
 | Remove the redundant single-column indexes at once (Phase 1) | Leave them until Phase 4 | The composite indexes already lead with those columns |
 | A Radix status menu that saves only on a choice (Phase 2) | A delay before saving from a native `<select>` | A stray key on a closed select saved a status; a delay would only hide it |
 | Commit the measurement scripts in `perf/`, with their own Compose project (Phase 4) | Throwaway scripts | Reproducible numbers; your main data can't be touched |
-| A language-aware collation for names (Phase 5a) | Byte order ("Zebra" before "apple") | _(yours)_ |
-| Pending and Running say "for … so far"; finished jobs say when (Phase 5a) | "for … so far" for every current status | _(yours)_ |
+| A language-aware collation for names (Phase 5a) | Byte order ("Zebra" before "apple") | "Name A–Z" should sort the way people expect; "Zebra" before "apple" looks broken |
+| Pending and Running say "for … so far"; finished jobs say when (Phase 5a) | "for … so far" for every current status | "for 3 days so far" sounds as if a finished job is still going; "Completed · 3d ago" reads naturally |
 | Search, create, toasts and the delete dialog only (Phase 5b) | Also a trigram index, `status_changed_at`, multi-status filters, a ⋯ menu | Kept to what needed no migration or API change; the rest is in the README's "Left out on purpose" |
-| An always-visible search bar, and "New job" opening a row under the toolbar (Phase 5b follow-up) | An expanding search icon and a + in the header | _(yours)_ |
-| Links in the text colour; blue only as a small accent | Blue links | _(yours)_ |
-| Fix all must and should review items, plus one nice-to-have: a startup time limit (Phase 6) | Also fix the other 26 nice-to-haves | _(yours)_ |
+| An always-visible search bar, and "New job" opening a row under the toolbar (Phase 5b follow-up) | An expanding search icon and a + in the header | After trying it, the expanding icons felt jumpy and hid search; a visible bar is easier to find, and Create belongs next to the list it adds to |
+| Links in the text color; blue only as a small accent | Blue links | Keeps the calm look; blue stays a small accent for status and focus |
+| Fix all must and should review items, plus one nice-to-have: a startup time limit (Phase 6) | Also fix the other 26 nice-to-haves | Everything that protected `make test` or fixed a real bug was worth doing; the rest was minor polish, not worth the time and risk |
 
 ## Prompt refinements, and what the AI got wrong
 
@@ -134,7 +142,7 @@ GET /jobs/123     -> 200 (SPA fallback)
 make stop         -> exit 0
 ```
 
-### x86_64 check (emulated, run after your review)
+### x86_64 check (emulated, run after my review)
 
 You asked for `make clean`, then `DOCKER_DEFAULT_PLATFORM=linux/amd64 make test`, on the arm64
 Mac with emulation.
@@ -180,7 +188,7 @@ and `jobdash-test-e2e`. No `jobdash-test` containers were left afterwards.
 separate Compose project and port, so it didn't affect the test. I didn't run `make clean`
 again, so as not to delete it.
 
-### Decisions after your review
+### Decisions after my review
 
 - **ESLint + `typescript-eslint`:** approved for Phase 2. If `typescript-eslint` doesn't
   support TypeScript 7 yet, drop to TypeScript 5.x and log why.
@@ -209,7 +217,7 @@ again, so as not to delete it.
 **None.** Every provided file worked as delivered: Makefile, `docker-compose*.yml`, all three
 Dockerfiles, `nginx.conf`, `entrypoint.sh` and `.dockerignore` files.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **Dependency versions** come from create-vite 9.4: Vite 8.4, React 19.3,
   `@vitejs/plugin-react` 6.3, TypeScript ~7.0.2. All are recent majors.
@@ -238,7 +246,10 @@ Dockerfiles, `nginx.conf`, `entrypoint.sh` and `.dockerignore` files.
 
 ### My notes
 
-_(yours)_
+I ran this phase unattended overnight, then checked the app myself in the browser ("API: ok"). I chose
+ESLint over the template's oxlint because it's what reviewers expect, and kept the new TypeScript and Vite
+versions with TypeScript 5 as a fallback. I also asked for an emulated amd64 run, since the evaluator may
+not use an Apple chip. Its first failure was a local image-cache quirk on my Mac, not a project bug.
 
 ## Phase 1: Backend models, services and API (2026-12-11, Claude Code, plan mode first)
 
@@ -373,7 +384,7 @@ make test-backend exit=2
    indexes to Phase 4. You had me remove them now. You also caught a leftover in the plan text
    that still said `db_index` on `created_at`/`current_status`; the model was already right.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **This corrects CLAUDE.md §6.**
   - `Job.created_at` and `Job.current_status` have **no** `db_index=True`.
@@ -417,7 +428,10 @@ make test-backend exit=2
 
 ### My notes
 
-_(yours)_
+Claude's plan showed that DRF's built-in cursor pagination breaks when many jobs share a name, so I chose a
+custom keyset pager on (name, id). It also spotted a missing index for sorting by name, which I approved. I
+noticed my own spec had redundant single-column indexes and had them removed before any code was written.
+I asked how paging behaves when jobs are added or deleted, which is where keyset pagination beats OFFSET.
 
 ## Phase 2: Frontend (2026-12-12, Claude Code, plan mode first)
 
@@ -427,11 +441,11 @@ after seeing it: "Round 2" below. Where round 2 replaced something, the older te
 **Goal:** replace the Phase 0 health page with the real dashboard: list, create, change status and
 delete, with error handling, virtualization and infinite scroll. Filter and sort UI is Phase 5.
 
-### Your choices
+### My choices
 
 - **Design direction:** a mix of GitHub Actions' workflow-runs list and Vercel's deployments list.
-  Light theme, neutral greys, one accent colour, white space, no heavy borders, compact rows. You
-  also set the icon and colour for each status, the inline create form, and relative times with the
+  Light theme, neutral grays, one accent color, white space, no heavy borders, compact rows. You
+  also set the icon and color for each status, the inline create form, and relative times with the
   full timestamp on hover.
 - **Icons: `lucide-react`.** Your pick. It's now in the approved list in CLAUDE.md §3.
 - **Phase 5 compatibility** (your addition when approving the plan): the list query key includes
@@ -461,7 +475,7 @@ delete, with error handling, virtualization and infinite scroll. Filter and sort
 - **Delete:** "Delete", then "Confirm?" and "Cancel". _(Restyled in round 2, same rules.)_ Cancel takes the spot where Delete was, so a
   double-click can't delete a job.
 - **Accessibility:** labelled controls, managed focus, one live region, a spinner that stops under
-  `prefers-reduced-motion`, and colour contrast that I calculated (WCAG AA).
+  `prefers-reduced-motion`, and color contrast that I calculated (WCAG AA).
 - **Smoke test:** it looked for "API: ok", which no longer exists. It now checks the heading, the
   job-name input, and that the list or the empty state appears. Phase 3 replaces it.
 
@@ -517,7 +531,7 @@ Afterwards I deleted all 503 rows (the database was empty before I started) and 
    select's popup in Linux Chromium. I corrected the script and it passed.
 5. **Rows at 375px were taller than "compact" should be.** I reduced the padding.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **Failed reads retry once, after 500 ms, and 4xx never.** TanStack's default of 3 retries would
   delay the error by about 7 s, longer than Playwright's 5 s timeout in Phase 3.
@@ -540,10 +554,10 @@ Afterwards I deleted all 503 rows (the database was empty before I started) and 
 
 - **Only Chromium was tested.** No Safari, Firefox, real phone or screen reader.
 - **Only 500 rows.** Smoothness at 1,000,000 is Phase 4.
-- **No committed tests for these behaviours yet.** Phase 3 adds E2E tests, Phase 5 component tests.
+- **No committed tests for these behaviors yet.** Phase 3 adds E2E tests, Phase 5 component tests.
 - **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
 
-### Round 2: your design decisions
+### Round 2: my design decisions
 
 1. **Status menu instead of the native `<select>`,** built on `@radix-ui/react-dropdown-menu`.
    - This is your fix for the stray-keypress problem. I had suggested a short delay before saving.
@@ -625,7 +639,7 @@ For cleanup I deleted every job with an id above 1541, the last of your four (`a
 `da`). The backend log shows your browser's last write was before I started, so those rows were all
 mine, and your four are unchanged. Your app was already running, so I left it up with the new build.
 
-### Round 2: for you to review
+### Round 2: flagged for my review
 
 - **Choosing the current status does nothing:** no request and no history row. The API would record
   one. Easy to change if you want re-confirming a status to count.
@@ -640,7 +654,10 @@ mine, and your four are unchanged. Your app was already running, so I left it up
 
 ### My notes
 
-_(yours)_
+I chose the design direction: GitHub Actions' runs list combined with Vercel's deployments list. The first
+screenshots looked poor because the Linux test browser falls back to a plain font, so I chose to self-host
+Geist and use Lucide icons. I replaced the native status dropdown with a Radix menu, which removed the
+stray-keypress bug at its source instead of hiding it with a save delay.
 
 ## Phase 3: E2E tests (2026-12-12, Claude Code, plan mode first)
 
@@ -681,7 +698,7 @@ make test run 2 exit=0     8 passed (2.9s)
 ```
 No `jobdash-test` containers or volumes were left afterwards.
 
-**Break 1, the one you asked for:** `create_job` starts jobs as RUNNING.
+**Break 1, the one I asked for:** `create_job` starts jobs as RUNNING.
 ```
   ✘  1 adds it to the top of the list as Pending
   ✘  4 shows the new status and keeps it after a reload
@@ -726,7 +743,7 @@ Both breaks were reverted with `git checkout`. The app and tests then matched th
 
 No test needed fixing: all 8 passed on their first run.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **Type checking the tests is a separate step.** Playwright runs TypeScript without checking it. I
   first checked with a one-off `npx -p typescript@5.9 tsc --noEmit` in the container (exit 0). You then
@@ -744,20 +761,23 @@ No test needed fixing: all 8 passed on their first run.
   page, infinite scroll, and using the menu by keyboard or touch. Phase 2 checked these with scripts
   that aren't committed.
 - **The Cancel test's "no DELETE sent" check was never seen to fail.** Break 2 made the test fail one
-  step earlier. The check that the job is still there after a reload covers the same behaviour.
+  step earlier. The check that the job is still there after a reload covers the same behavior.
 - **Chromium only,** as §10 says.
 - **Not rerun on amd64.** The Phase 0 emulation check only covered the smoke test.
 - **`docs/prompt-log.md`** has new lines from the hook, left uncommitted for you.
 
 ### My notes
 
-_(yours)_
+I asked Claude to explain how the tests wait, especially the text / `aria-busy` / text check, so I could
+explain it myself. The mutation checks, breaking each feature on purpose and watching its test fail, gave
+me confidence the tests catch real bugs. I approved adding TypeScript to `e2e/` so its type check can be
+repeated.
 
 ## Phase 4: Performance with 1,000,000 jobs (2026-12-12, Claude Code, plan mode first)
 
 **Goal:** measure the design at 1,000,000 jobs, and replace the README's performance TODO with real numbers.
 
-### Your choices
+### My choices
 
 - **Commit the measurement scripts.** I had planned to keep them throwaway. You asked for a `perf/` folder
   with its own guide, so the numbers can be reproduced. No Makefile targets, and `make test` doesn't run them.
@@ -876,7 +896,7 @@ and volume matched what I recorded at the start. `make test`: exit 0, 8 passed. 
 6. **I expected the common search to stop early and look fast.** It didn't: Postgres guessed there would be
    few matches and scanned the whole table.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **Search stays as it is.** A trigram index is cheap and very effective here, but it needs a migration and a
   Postgres extension, and the UI has no search box. The README lists it as the first next step.
@@ -897,14 +917,17 @@ and volume matched what I recorded at the start. `make test`: exit 0, 8 passed. 
 
 ### My notes
 
-_(yours)_
+I asked for the measurement scripts to be kept in `perf/`, so the README's numbers can be reproduced. The
+limits for "slow" were set before measuring. I decided against a fourth index for status filter + name
+sort: the worst case was about 7 ms, not worth extra work on every status change. The trigram index for
+search was tested and deferred.
 
 ## Phase 5a: Filters, job details, history and toasts (2026-12-12, Claude Code, plan mode first)
 
 **Goal:** three stretch goals (filter and sort, job details, status history), plus toasts, a favicon, page
 titles and 404 pages, in the Phase 2 design language.
 
-### Your choices
+### My choices
 
 - **Fix name sorting.** While planning, I found that Postgres here sorts names by byte value, so "Zebra" came
   before "apple". You chose the migration over leaving it.
@@ -917,7 +940,7 @@ titles and 404 pages, in the Phase 2 design language.
 - **Backend:** `GET /api/jobs/<id>/statuses/` (newest first, always two queries), and migration `0002`, which
   gives `Job.name` a language-aware (ICU) collation.
 - **Toolbar:** status chips are links, so Back, Forward and "open in new tab" work. The sort menu shares its
-  behaviour with the status menu (`RadioMenu`). Both live in the URL.
+  behavior with the status menu (`RadioMenu`). Both live in the URL.
 - **Cache rule:** the default view is still edited in memory. Filtered and sorted views are refetched once the
   server has answered.
 - **Details page** with the history timeline. The back link keeps the filter, sort and scroll position.
@@ -948,7 +971,7 @@ stopped, and its data wasn't touched.
 
 The new collation test was also run before the migration, and it failed as it should.
 
-**Behaviour checks that aren't committed** (21 passed in the end): rollback in a filtered view, overlapping
+**Behavior checks that aren't committed** (21 passed in the end): rollback in a filtered view, overlapping
 status changes, scroll position after going back at 1280px and 375px, toast timing and reduced motion,
 keyboard, touch, odd job IDs, and no sideways scrolling from 320px to 1280px.
 
@@ -981,7 +1004,7 @@ page didn't change.
    assumes 64px, so the saved scroll position pointed elsewhere. My own check at 375px caught it. The list now
    remembers its row heights.
 2. **Layout problems, found by looking at the screenshots.** At 375px: dates wrapped, the sort menu hung off
-   its button, and toasts were off-centre. At any width: the timeline line started too low, and long names
+   its button, and toasts were off-center. At any width: the timeline line started too low, and long names
    squeezed "Delete this job?" onto three lines. All fixed, and the screenshots retaken.
 3. **Some of my check scripts were wrong, not the app.** One ignored the space reserved for the scrollbar. One
    looked for a row that wasn't rendered. One photographed a seeded job instead of the demo job.
@@ -991,7 +1014,7 @@ page didn't change.
 5. **The same shell mistake as in Phase 3:** zsh doesn't split a variable into separate words, so my Docker
    command wasn't found.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **Deletes don't trigger a refetch, even in filtered views.** Your rule says to refetch there, but removing a
   row is always right. This was in the plan.
@@ -1017,7 +1040,9 @@ page didn't change.
 
 ### My notes
 
-_(yours)_
+I chose a separate job page rather than a pop-up, because it covers two stretch goals (details and
+history) and is simpler. I approved the language-aware collation so "Name A–Z" sorts the way people expect,
+and changed the timeline wording so finished jobs read naturally.
 
 ## Phase 5b: Header search and create, Sonner toasts, delete dialog (2026-12-12, Claude Code, plan mode first)
 
@@ -1025,7 +1050,7 @@ _(yours)_
 adds risk to `make test`: no backend, API or migration changes. Also: fix the menu focus race from Phase 5a,
 and the bundle-size warning without raising the limit.
 
-### Your choices
+### My choices
 
 - **You cut my first plan down.** It had a trigram index, a `status_changed_at` field ("Running for 2h" in the
   list), multi-select filters, and a ⋯ menu per row. You kept search, create, toasts and the dialog, and moved
@@ -1084,7 +1109,7 @@ No more size warning, and the 500 kB limit is unchanged. The split moves code ra
 the files together are about 577 kB, more than the 558 kB measured before search was added. The lazy pages
 are only 4.5 kB. I didn't record the one-file size with search in it.
 
-**Do the new tests catch bugs?** I broke each behaviour on purpose, rebuilt, and ran the tests, then restored
+**Do the new tests catch bugs?** I broke each behavior on purpose, rebuilt, and ran the tests, then restored
 the file. Every one was caught:
 
 | What I broke | Caught by |
@@ -1134,7 +1159,7 @@ puts the job at the top of the list. Screenshots at 1280px and 375px of every ne
 9. **Lint caught a state update inside an effect** (clearing the old error when Create closes). It now happens
    during render, the pattern React documents for this.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **The component is `DeleteJobButton`, not `DeleteJobDialog` as planned:** it holds the trash button and its
   dialog.
@@ -1160,14 +1185,14 @@ puts the job at the top of the list. Screenshots at 1280px and 375px of every ne
 
 ### Follow-up: header and create redesign (2026-12-13)
 
-**Your decisions:**
+**My decisions:**
 - The header has the logo and title on the left and an always-visible search bar on the right, "Search
   jobs…" with the ⌘K / Ctrl K hint inside. No expanding search icon. Results and keys work as before.
 - No + in the header. A quiet, outlined "New job" goes at the right end of the toolbar, after the sort
   menu. It slides open a full-width create row below the toolbar: about 300 ms, easing out, off under
   reduced motion. Same rules as before, and "Create your first job" opens the same row.
 - No filled blue buttons in the header or toolbar; blue is a small accent.
-- Lucide's Layers icon in the text colour replaces the blue chip. The favicon is a black tile with a white
+- Lucide's Layers icon in the text color replaces the blue chip. The favicon is a black tile with a white
   stack, and must show on light and dark tabs.
 - Remove the old expanding-icon code; at 375px the search can shrink, the toolbar wraps, and New job
   stays easy to reach.
@@ -1230,7 +1255,7 @@ No test containers, volumes or networks were left afterwards.
 - **Touch at 375:** New job, Create, the search bar and a result all work by tap.
 - **Phone header at 375:** the title is on two lines, the bar is 152 px wide, and "Search jobs…" fits.
   This holds both with a desktop scrollbar and on an emulated phone.
-- **Favicon:** drawn at 16, 32 and 64 px on white, light grey and two dark tab colours, in light and dark
+- **Favicon:** drawn at 16, 32 and 64 px on white, light gray and two dark tab colors, in light and dark
   mode. It shows on all of them.
 - **Screenshots at 1280px and 375px:** the header, the toolbar with New job, the row open with an error
   and with text, and search results.
@@ -1261,7 +1286,7 @@ No test containers, volumes or networks were left afterwards.
 6. **A test check of mine would always have failed:** an empty cmdk results list has no height, so
    `toBeVisible()` fails on it. The test checks the hint text instead.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **Create is now only on the list page.** To create from a job's page, go back first. A half-typed name
   is lost when you leave the list, because the row belongs to that page; it survives filter and sort
@@ -1270,9 +1295,9 @@ No test containers, volumes or networks were left afterwards.
   scroll back up.
 - **Escape on an empty search bar keeps focus in the bar** (there is no button to return it to). Closing
   the results empties the bar.
-- **Links in this app aren't blue;** they take the text colour. So blue is only in focus rings, the
+- **Links in this app aren't blue;** they take the text color. So blue is only in focus rings, the
   focused field's border and running jobs. **Settled:** you chose to keep them that way, not even
-  blue on hover. A job's name gets an underline on hover; "Back to jobs" goes from grey to black.
+  blue on hover. A job's name gets an underline on hover; "Back to jobs" goes from gray to black.
 - **Create is outlined like the other buttons,** so there is no filled primary button anywhere now.
 - **The ⌘K / Ctrl K hint inside the bar is hidden on phones, in windows 640px wide or less, and on
   touch screens** (`pointer: coarse`, which includes touch laptops and iPads with a keyboard). It also
@@ -1280,23 +1305,26 @@ No test containers, volumes or networks were left afterwards.
 
 ### Left unverified
 
-- The favicon in real browser tabs: I only drew it on tab-coloured backgrounds in Chromium.
+- The favicon in real browser tabs: I only drew it on tab-colored backgrounds in Chromium.
 - Safari: `:has()`, `overflow: clip` and `inert` are all supported since Safari 15.4 to 16, but I
   haven't run Safari.
 - Real phones.
 
 ### My notes
 
-_(yours)_
+Before approving, I checked the plan against the brief: I kept a visible delete button, because the brief
+asks for one, and cut the scope to avoid migrations on the `make test` path. After trying the result, I moved
+search to an always-visible bar and "New job" into the toolbar, and chose a black stack logo. I asked for the
+one-in-25 missing toast to be investigated instead of ignored; it turned out to be a real focus bug.
 
 ## Phase 6: Review and fixes (2026-12-13, Claude Code, plan mode first)
 
 **Goal:** a strict review of the whole repo against the brief and CLAUDE.md §12, with no changes,
 then fixing what you approved.
 
-### Your choices
+### My choices
 
-- **The review first, on its own:** a prioritised list grouped into must fix, should fix, nice to have,
+- **The review first, on its own:** a prioritized list grouped into must fix, should fix, nice to have,
   and leave as is (with a reason). Nothing changed until you had read it.
 - **Fix every must and should item,** in the proposed order. Also:
   - rerun the scroll measurement and update the README's figures (S13)
@@ -1408,7 +1436,7 @@ which is already compressed (`Content-Encoding: gzip` on the bundle).
    A second run gave 133 and 33 ms. The runs differ more than the phases do, so the README gives the range
    rather than claiming a change either way. I found nothing paint-heavy in the CSS added since.
 
-### Decisions for you to review
+### Flagged for my review
 
 - **`@testing-library/dom`** is in `devDependencies`: React Testing Library requires it as a peer. It isn't
   named in CLAUDE.md §3, which lists React Testing Library itself. No existing package version changed, and
@@ -1470,7 +1498,7 @@ Docker Desktop's Linux VM, not on bare Linux. amd64 was emulated with Rosetta, n
 QEMU, which is slower. Only Compose v5.8.1 was tried. The tests passed, so the `docker cp` of results on
 failure still hasn't run on Linux.
 
-### Seed data, screenshots and the playbook removed (2026-12-14, no app behaviour changed)
+### Seed data, screenshots and the playbook removed (2026-12-14, no app behavior changed)
 
 - **Retry histories in `seed_jobs`:** four new paths (Pending, Running, Failed, Running, then still
   running, Completed or Cancelled, or a second failure before Completed) with weight 8 on top of the old
@@ -1507,7 +1535,7 @@ failure still hasn't run on Linux.
 command held in a variable; I reran it under bash. The CLAUDE.md line for `docs/screenshots/` went into
 the playbook commit, one commit before the folder.
 
-**For you to review:**
+**Flagged for my review:**
 - **The timing change applies to every path,** not only the retries, so no history has seconds-long
   steps. The path weights are unchanged.
 - **Pending and running jobs can still be old,** as before: a job created 27 days ago can still be
@@ -1556,7 +1584,7 @@ the playbook commit, one commit before the folder.
 - **One sample of seed names printed nothing,** because the image still had a deliberately broken file
   from the check before; a rebuild fixed it.
 
-**For you to review:**
+**Flagged for my review:**
 - **`id_match` is a separate field,** not the first entry of `results`, so `results` stays one ordered,
   paginated list. It's present only with `search`, and only on the first page.
 - **The ID match follows the other filters:** `?status=RUNNING&search=59` gives no ID match if job 59
@@ -1568,4 +1596,8 @@ the playbook commit, one commit before the folder.
 
 ### My notes
 
-_(yours)_
+I approved every must and should item from the review, plus frontend unit tests (all five stretch goals
+done) and a startup time limit so `make test` fails instead of hanging. I asked for a clean-room run (an
+empty Docker with only make and bash) and an emulated amd64 run, and both passed. Last, I added `make seed`
+with realistic job names, an "ID 59" label, and search by ID that works like GitHub's, and deleted the
+original prompt playbook because it no longer matched what I actually did.

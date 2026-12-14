@@ -11,7 +11,7 @@ interface NoticeProps {
   action?: ReactNode;
 }
 
-/** A centred message for when there is nothing else to show: an empty list, or a 404 page. */
+/** A centered message for when there is nothing else to show: an empty list, or a 404 page. */
 export function Notice({ icon: Icon, title, titleAs: Title = "p", children, action }: NoticeProps) {
   return (
     <div className={styles.notice}>

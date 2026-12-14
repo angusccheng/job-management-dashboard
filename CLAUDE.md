@@ -10,7 +10,7 @@ users list, create, update the status of, and delete computational jobs.
 
 - Stack: **Django + DRF + PostgreSQL** backend, **React + TypeScript (Vite)** frontend,
   **Playwright** E2E tests, everything orchestrated with **Docker Compose** and a **Makefile**.
-- Target effort: about 4 hours. Favour a complete, solid core over half-finished stretch goals.
+- Target effort: about 4 hours. Favor a complete, solid core over half-finished stretch goals.
 - AI use is encouraged **and must be documented** (prompts, how prompts were refined, what the
   AI got wrong and how it was fixed). See section 11.
 - The original brief is at `docs/assignment.pdf` (git-ignored; never commit it).
@@ -315,7 +315,7 @@ like an id adds one primary-key lookup before it (`assertNumQueries(2)`).
   the row is gone. They stack bottom right, one line each, with long names cut by CSS only. Sonner's
   list is the one live region that announces them; our own `role="status"` region
   (`LoadingAnnouncer`) is for "Loading…" messages only.
-- **Header** (sticky, on every page): the Layers logo in the text colour and "Job Management
+- **Header** (sticky, on every page): the Layers logo in the text color and "Job Management
   Dashboard" on the left, the search bar on the right. On phones the title wraps onto two lines
   rather than being cut, the bar keeps at least 9.5rem, and the title shrinks to its logo while the
   results are open. `html { scroll-padding-top }` keeps focused elements clear of the header, and
@@ -360,7 +360,7 @@ like an id adds one primary-key lookup before it (`assertNumQueries(2)`).
   double Enter can't delete; Escape cancels; focus goes back to the trash button, and to the list's
   heading once the row has gone. `html body[data-scroll-locked]` keeps no margin, so the page doesn't
   shift while the dialog is open.
-- Status is shown as text plus colour (a `StatusBadge`), never colour alone.
+- Status is shown as text plus color (a `StatusBadge`), never color alone.
 - Changing status: the pill opens a `StatusMenu` (Radix). Save only when an item is chosen. Don't
   use a native `<select>`: a stray key on a closed one saves a status and adds a history row.
 - Styling: CSS Modules with design tokens in `styles/tokens.css`. Clean, responsive (usable at

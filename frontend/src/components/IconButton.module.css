@@ -44,7 +44,7 @@
 }
 
 /* Lined up with the button's right edge, because every tooltip here is at the right of the page
-   and a centred one could stick out and make the page scroll sideways. */
+   and a centered one could stick out and make the page scroll sideways. */
 .tooltip {
   position: absolute;
   right: 0;

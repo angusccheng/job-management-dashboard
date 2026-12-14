@@ -25,7 +25,7 @@ interface RequestOptions {
 
 /**
  * Typed fetch wrapper. Resolves with the JSON body (undefined for 204) or throws an ApiError.
- * An abort is rethrown unchanged, so that TanStack Query recognises its own cancellations.
+ * An abort is rethrown unchanged, so that TanStack Query recognizes its own cancellations.
  */
 export async function request<T>(url: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, signal } = options;

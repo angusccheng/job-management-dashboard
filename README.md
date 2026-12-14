@@ -4,6 +4,25 @@ A small full-stack app for viewing, creating, updating and deleting computationa
 Django + DRF + PostgreSQL backend, React + TypeScript (Vite) frontend, Playwright E2E tests,
 all orchestrated with Docker Compose.
 
+## What's included
+
+Every core requirement in the brief, and all five stretch goals:
+
+| From the brief | Where |
+|---|---|
+| Django project with one app; `Job` and `JobStatus` models; PostgreSQL | `backend/`, see [Architecture](#architecture) |
+| `GET`, `POST`, `PATCH`, `DELETE /api/jobs/`, with the current status, an initial Pending status, a new status entry per update, and history deleted with the job | [API](#api) |
+| React + TypeScript (Vite): list with name and status, create form with validation, status changes, delete, error messages, live updates, styling | `frontend/`, see [Using the app](#using-the-app) |
+| Playwright E2E tests | 27 tests, run by `make test` ([Testing](#testing)) |
+| Dockerfiles, `docker-compose.yml`, Makefile with `build`, `up`, `test`, `stop`, `clean` | repo root, see [Quick start](#quick-start) |
+| Performance with millions of jobs | [Performance considerations](#performance-considerations), measured with 1,000,000 jobs |
+| Stretch: status history view | A job's page |
+| Stretch: filtering and sorting | The status links and Sort menu above the list |
+| Stretch: job details page with its own URL | `/jobs/<id>` |
+| Stretch: frontend unit tests (React Testing Library) | 75 tests, `make test-frontend` |
+| Stretch: backend unit tests | 72 tests, `make test-backend` |
+| Time spent; prompt engineering write-up | [Time spent](#time-spent), [AI usage](#ai-usage-and-prompt-engineering) |
+
 ## Requirements
 
 Only `make`, `docker` and `docker compose` v2 (plus `bash`). Nothing else is installed on the host.
@@ -160,9 +179,9 @@ A job looks like this:
 
 | Command | What runs | Tests |
 |---|---|---|
-| `make test` | Playwright, in Chromium, against a fresh stack with its own database | 25 |
-| `make test-backend` | Django tests against Postgres, after checking no migration is missing | 59 |
-| `make test-frontend` | Vitest unit tests | 55 |
+| `make test` | Playwright, in Chromium, against a fresh stack with its own database | 27 |
+| `make test-backend` | Django tests against Postgres, after checking no migration is missing | 72 |
+| `make test-frontend` | Vitest unit tests | 75 |
 | `make lint` | ESLint and TypeScript for the frontend, TypeScript for the E2E tests | – |
 
 **End to end** (`e2e/tests/`):
@@ -190,7 +209,8 @@ run against code broken on purpose, to see it fail.
 **Backend** (`backend/jobs/tests/`): creating adds a Pending status; every status change adds a
 history entry and updates `current_status`; the copy always matches the latest entry, including for
 seeded data; invalid input gives 400s; deletes remove the history, including a delete that overlaps
-a status change; pagination, filters and ordering, with exactly one SQL query per list page.
+a status change; pagination, filters and ordering, with one SQL query per list page (two on the first page of a
+search by ID: the ID lookup, then the page); search by ID.
 
 **Frontend** (`*.test.ts(x)` in `frontend/src/`): the time formats, reading and writing the view in
 the URL, the cache edits, and the create form's validation.
@@ -317,25 +337,26 @@ API change:
 
 ## Time spent
 
-> **TODO (author): fill in.** About _X_ hours in all.
+About 6.5 hours of my own active time over four days: writing prompts, reviewing and
+correcting plans, checking results and testing the app. Claude Code worked unattended
+between my prompts, and that time isn't included.
 
 | Phase | Dates | Hours |
 |---|---|---|
-| 0. Walking skeleton (`make test` from a fresh clone) | 11 Dec | _?_ |
-| 1. Backend: models, services, API, tests | 11 Dec | _?_ |
-| 2. Frontend | 12 Dec | _?_ |
-| 3. E2E tests | 12 Dec | _?_ |
-| 4. Performance with 1,000,000 jobs | 12 Dec | _?_ |
-| 5. Filters, job page, history, search, design | 12–13 Dec | _?_ |
-| 6. Review, fixes and this README | 13 Dec | _?_ |
+| 0. Walking skeleton (`make test` from a fresh clone) | 11 Dec | 0.5 |
+| 1. Backend: models, services, API, tests | 11 Dec | 1 |
+| 2. Frontend | 12 Dec | 0.75 |
+| 3. E2E tests | 12 Dec | 0.75 |
+| 4. Performance with 1,000,000 jobs | 12 Dec | 1 |
+| 5. Filters, job page, history, search, design | 12–13 Dec | 1 |
+| 6. Review, fixes and this README | 13–14 Dec | 1.5 |
 
 ## AI usage and prompt engineering
 
-> **Draft, kept factual.** The author's own reflections go in the marked places.
-
 **Tools.** Claude (chat) to read the brief, plan, and write the starting files: `CLAUDE.md`, the
 Makefile, the Compose file and the Dockerfiles. Claude Code for everything after that.
-Model: **TODO (author)**.
+Model: Claude Opus 5.5, in Claude Code (mostly at High or Extra effort) and in Claude chat
+(Medium effort) for planning, design mockups and reviewing plans before approving them.
 
 **Approach.**
 
@@ -363,9 +384,7 @@ Model: **TODO (author)**.
 | 5a | Names sort by byte value ("Zebra" before "apple"): leave it, or migrate? | The migration to a language-aware collation |
 | 5b | Search plus a trigram index, `status_changed_at`, multi-status filters and a ⋯ menu | Search, create, toasts and the delete dialog only; the rest is listed in "Left out on purpose" |
 | 5b | An expanding search icon and a + button in the header | An always-visible search bar, and "New job" in the toolbar opening a row |
-| 6 | A prioritised review: 4 must-fix, 17 should-fix and 27 nice-to-have items | Fix every must and should item, including frontend unit tests and new scroll figures, plus one nice-to-have: a startup time limit for `make test` |
-
-> **TODO (author):** what you learned about prompting along the way.
+| 6 | A prioritized review: 4 must-fix, 17 should-fix and 27 nice-to-have items | Fix every must and should item, including frontend unit tests and new scroll figures, plus one nice-to-have: a startup time limit for `make test` |
 
 **What the AI got wrong, and how it was caught** (more in each phase of `docs/ai-log.md`):
 
@@ -383,4 +402,15 @@ Model: **TODO (author)**.
 | A performance column called "first run" had already been cached, and one search figure came from a simplified query | Its own rechecks, and a review before finishing the phase | Measured again; the README has the real numbers |
 | A commit took staged files from another change | `git log --stat` | The two unpushed commits were rebuilt |
 
-> **TODO (author):** what you checked yourself, and your overall view of working this way.
+**What I learned, and how I worked with it.** I think just about anyone can write a prompt, but
+prompting efficiently and effectively takes some more effort and definitely a bit of practice.
+Through my work before and during this project, I found that time spent making a prompt good up
+front paid for itself many times over. A clear, specific prompt with the constraints written
+down, a definition of done and a request to plan first produced work I could trust, while a
+vague prompt produced work I had to correct. Reading the AI's plan before letting it write code
+is just as important as the prompt itself, because that is where I caught most of the
+misunderstandings while they were still cheap to fix. I also learned to ask for evidence rather
+than assurances, such as real test output, so I wasn't relying on the AI's word that something
+worked. Throughout, I reviewed each plan against the brief, tried the app myself after each
+phase, and asked Claude to explain the parts I didn't fully understand. The AI wrote nearly all
+of the code, but the scope, the trade-offs and the final call on each design were mine.
