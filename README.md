@@ -39,7 +39,7 @@ straight away, run `make seed` as well. It adds 200 sample jobs from the last 90
 (`make seed COUNT=1000` for more), and about 7% of them failed and were retried, so their pages show
 a longer history.
 
-- **The list** shows the newest jobs first, each with its status, id and age. Scrolling loads more.
+- **The list** shows the newest jobs first, each with its status, ID and age. Scrolling loads more.
 - **Create:** "New job", at the right of the toolbar, opens a row with a "Job name" field. Enter or
   Create adds the job as Pending. The row stays open for the next name, and closes with Escape or a
   click elsewhere once it's empty. On an empty list, "Create your first job" opens it.

@@ -49,7 +49,7 @@ test.describe("creating a job", () => {
       page.getByRole("heading", { level: 1, name: "Job Management Dashboard", exact: true }),
     ).toBeVisible();
     await expect(jobRow(page, olderJob.name)).toHaveAttribute("aria-posinset", "1");
-    await expect(jobRow(page, olderJob.name)).toContainText(`#${olderJob.id} · created just now`);
+    await expect(jobRow(page, olderJob.name)).toContainText(`ID ${olderJob.id} · created just now`);
 
     await submitJobForm(page, name);
 

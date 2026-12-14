@@ -38,7 +38,7 @@ export const JobRow = memo(function JobRow({ job, now }: JobRowProps) {
         {job.name}
       </Link>
       <p className={styles.meta}>
-        #{job.id} · created <RelativeTime iso={job.created_at} now={now} />
+        ID {job.id} · created <RelativeTime iso={job.created_at} now={now} />
       </p>
       <span className={styles.status}>
         <StatusMenu

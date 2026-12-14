@@ -301,7 +301,8 @@ filter. The tests assert this with `assertNumQueries(1)`.
 - **Back to the list:** the link from a job keeps the filter, sort and scroll position. `JobList`
   saves its row heights per view, because rows on phones are taller than the first estimate.
 - **Times** use short units everywhere, from `utils/time.ts` (not `Intl`): "3h ago", "2h 14m",
-  "under 1m". Each row shows "#{id} · created 3h ago" under the job's name.
+  "under 1m". Each row shows "ID {id} · created 3h ago" under the job's name, like the "ID" on
+  its page.
 - **Timeline wording:** PENDING and RUNNING show "for 2h 14m so far" when current. COMPLETED, FAILED
   and CANCELLED show when they happened ("3d ago"). Earlier entries show how long they lasted.
 - **Toasts** (`showToast()` in `components/Toast.tsx`, on Sonner) are for successful actions only;
