@@ -64,15 +64,15 @@ With `make seed` data, 1280 px wide.
 
 **The list, filtered to running jobs**
 
-![The job list filtered to Running: each row has the job's name, id and age, a Running pill and a delete button](docs/screenshots/list-filtered.png)
+![The job list filtered to Running: each row has the job's name, its ID and age, a Running pill and a delete button](docs/screenshots/list-filtered.png)
 
-**A job's page: it failed twice and was retried before it completed**
+**A job's page: it failed and was retried before it completed**
 
-![A job's page with its status history: Pending, Running, Failed, Running, Failed, Running, Completed, each with how long it lasted](docs/screenshots/job-history.png)
+![A job's page with its status history: Pending, Running, Failed, Running, Completed, each with how long it lasted](docs/screenshots/job-history.png)
 
-**Search from the header**
+**Search from the header: "12" finds the job with ID 12 first, then the names that contain 12**
 
-![The header's search bar with "protein" typed, showing the ten newest matching jobs with their statuses](docs/screenshots/search.png)
+![The header's search bar with "12" typed: the job labelled ID 12 first, then jobs whose names contain 12, each with its status](docs/screenshots/search.png)
 
 ## Architecture
 
