@@ -56,6 +56,22 @@ a longer history.
 - A toast confirms each successful action. Errors stay next to what failed, with a Retry where it
   makes sense.
 
+### Screenshots
+
+With `make seed` data, 1280 px wide.
+
+**The list, filtered to running jobs**
+
+![The job list filtered to Running: each row has the job's name, id and age, a Running pill and a delete button](docs/screenshots/list-filtered.png)
+
+**A job's page: it failed twice and was retried before it completed**
+
+![A job's page with its status history: Pending, Running, Failed, Running, Failed, Running, Completed, each with how long it lasted](docs/screenshots/job-history.png)
+
+**Search from the header**
+
+![The header's search bar with "protein" typed, showing the ten newest matching jobs with their statuses](docs/screenshots/search.png)
+
 ## Architecture
 
 ```
