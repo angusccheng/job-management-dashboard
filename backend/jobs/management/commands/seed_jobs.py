@@ -1,6 +1,9 @@
-"""Bulk-seed jobs with realistic names, status histories and timestamps (for performance work).
+"""Bulk-seed jobs with realistic names, status histories and timestamps.
 
-    python manage.py seed_jobs --count 1000000
+    python manage.py seed_jobs --count 1000000   # performance work (perf/README.md)
+    make seed COUNT=200                           # something to explore in the running app
+
+About 7% of the jobs fail and are retried, so their pages show a longer timeline.
 
 Writes go straight to the tables with bulk_create, bypassing jobs.services for speed. The
 command keeps the same invariant the services do: each job's current_status equals the
@@ -37,18 +40,30 @@ JOB_KINDS = [
     "Quantum Chemistry SCF",
 ]
 
-PEN, RUN = StatusType.PENDING, StatusType.RUNNING
+PEN, RUN, FAIL = StatusType.PENDING, StatusType.RUNNING, StatusType.FAILED
+DONE, CANCEL = StatusType.COMPLETED, StatusType.CANCELLED
 # (status path, weight). Each path starts with PENDING, like a job created through the API.
 STATUS_PATHS: list[tuple[list[StatusType], int]] = [
     ([PEN], 15),
     ([PEN, RUN], 15),
-    ([PEN, RUN, StatusType.COMPLETED], 50),
-    ([PEN, RUN, StatusType.FAILED], 12),
-    ([PEN, StatusType.CANCELLED], 4),
-    ([PEN, RUN, StatusType.CANCELLED], 4),
+    ([PEN, RUN, DONE], 50),
+    ([PEN, RUN, FAIL], 12),
+    ([PEN, CANCEL], 4),
+    ([PEN, RUN, CANCEL], 4),
+    # Retried after a failure: 8 in 108, about 7% of jobs
+    ([PEN, RUN, FAIL, RUN], 2),
+    ([PEN, RUN, FAIL, RUN, DONE], 4),
+    ([PEN, RUN, FAIL, RUN, CANCEL], 1),
+    ([PEN, RUN, FAIL, RUN, FAIL, RUN, DONE], 1),
 ]
+# How long a job stays in a status before the next one, drawn log-uniformly between these, so
+# minutes are as likely as hours. Only these statuses are ever followed by another.
+STEP_DURATIONS: dict[StatusType, tuple[timedelta, timedelta]] = {
+    PEN: (timedelta(minutes=1), timedelta(hours=2)),  # waiting to start
+    RUN: (timedelta(minutes=5), timedelta(hours=10)),  # the run itself
+    FAIL: (timedelta(minutes=2), timedelta(hours=3)),  # until someone retries it
+}
 MAX_AGE = timedelta(days=90)
-MAX_RUN_TIME = timedelta(hours=12)
 STATUS_INSERT_BATCH = 10_000  # rows per INSERT statement for the status history
 
 
@@ -133,14 +148,18 @@ class Command(BaseCommand):
 def _random_history(
     rng: random.Random, path: list[StatusType], now: datetime
 ) -> list[tuple[StatusType, datetime]]:
-    """Timestamps for each status in `path`, strictly increasing and not in the future."""
-    created_at = now - rng.random() * MAX_AGE
-    window = min(MAX_RUN_TIME, now - created_at)
-    offsets = sorted(rng.random() for _ in range(len(path) - 1))
-    times = [created_at] + [created_at + offset * window for offset in offsets]
-    # Guarantee strictly increasing timestamps (microsecond resolution), so the latest row
-    # is unambiguous even without the id tie-breaker.
-    for i in range(1, len(times)):
-        if times[i] <= times[i - 1]:
-            times[i] = times[i - 1] + timedelta(microseconds=1)
+    """Timestamps for each status in `path`: created up to MAX_AGE ago, then each status
+    lasting a STEP_DURATIONS time. Strictly increasing, so the latest row is unambiguous even
+    without the id tie-breaker, and never in the future."""
+    steps = [_step_duration(rng, status) for status in path[:-1]]
+    # A job created too recently for its whole history starts earlier instead.
+    created_at = min(now - rng.random() * MAX_AGE, now - sum(steps, timedelta()))
+    times = [created_at]
+    for step in steps:
+        times.append(times[-1] + step)
     return list(zip(path, times, strict=True))
+
+
+def _step_duration(rng: random.Random, status: StatusType) -> timedelta:
+    shortest, longest = STEP_DURATIONS[status]
+    return shortest * (longest / shortest) ** rng.random()

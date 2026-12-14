@@ -1,11 +1,37 @@
+from collections import defaultdict
+from datetime import datetime, timedelta
 from io import StringIO
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
+from django.utils import timezone
 
 from jobs.models import Job, JobStatus
 
 from .helpers import JobAssertions
+
+# What each status can lead to in a seeded history. COMPLETED and CANCELLED are always last.
+ALLOWED_NEXT = {
+    "PENDING": {"RUNNING", "CANCELLED"},
+    "RUNNING": {"COMPLETED", "FAILED", "CANCELLED"},
+    "FAILED": {"RUNNING"},  # a retry
+}
+
+
+def seeded_histories() -> dict[int, list[tuple[str, datetime]]]:
+    """Every job's (status, timestamp) history, oldest first, in one query."""
+    histories: dict[int, list[tuple[str, datetime]]] = defaultdict(list)
+    rows = JobStatus.objects.order_by("job_id", "timestamp", "id").values_list(
+        "job_id", "status_type", "timestamp"
+    )
+    for job_id, status_type, timestamp in rows:
+        histories[job_id].append((status_type, timestamp))
+    return histories
+
+
+def is_retried(history: list[tuple[str, datetime]]) -> bool:
+    statuses = [status for status, _ in history]
+    return any(pair == ("FAILED", "RUNNING") for pair in zip(statuses, statuses[1:]))
 
 
 class SeedJobsCommandTests(JobAssertions, TestCase):
@@ -26,6 +52,50 @@ class SeedJobsCommandTests(JobAssertions, TestCase):
         self.assertGreater(Job.objects.values("created_at").distinct().count(), 190)
         self.assertGreaterEqual(Job.objects.values("current_status").distinct().count(), 4)
         self.assertGreater(JobStatus.objects.count(), 200)
+
+    def test_retries_some_jobs_after_a_failure(self) -> None:
+        call_command("seed_jobs", count=1000, seed=7, stdout=StringIO())
+
+        jobs = Job.objects.in_bulk()
+        histories = seeded_histories()
+        retried = {job_id: h for job_id, h in histories.items() if is_retried(h)}
+
+        self.assertGreaterEqual(len(retried), 50, "at least 5% of jobs")
+        self.assertLessEqual(len(retried), 100, "at most 10% of jobs")
+        for job_id, history in retried.items():
+            statuses = [status for status, _ in history]
+            self.assertEqual(statuses[:3], ["PENDING", "RUNNING", "FAILED"])
+            # The invariant, for the longer histories too
+            job = jobs[job_id]
+            self.assertEqual(job.current_status, statuses[-1])
+            self.assertEqual(job.created_at, history[0][1])
+            self.assertEqual(job.updated_at, history[-1][1])
+        # Retried jobs end in every way a retry can: still running, completed or cancelled,
+        # and some fail a second time before completing.
+        self.assertEqual(
+            {history[-1][0] for history in retried.values()}, {"RUNNING", "COMPLETED", "CANCELLED"}
+        )
+        self.assertTrue(any(len(history) == 7 for history in retried.values()))
+        for history in histories.values():
+            statuses = [status for status, _ in history]
+            for status, following in zip(statuses, statuses[1:]):
+                self.assertIn(following, ALLOWED_NEXT.get(status, set()), statuses)
+
+    def test_each_status_lasts_minutes_to_hours(self) -> None:
+        call_command("seed_jobs", count=500, seed=3, stdout=StringIO())
+
+        now = timezone.now()
+        steps: list[timedelta] = []
+        for history in seeded_histories().values():
+            times = [timestamp for _, timestamp in history]
+            self.assertLessEqual(times[-1], now)
+            steps += [later - earlier for earlier, later in zip(times, times[1:])]
+
+        self.assertGreaterEqual(min(steps), timedelta(minutes=1))
+        self.assertLessEqual(max(steps), timedelta(hours=10))
+        # Both ends of the range occur: a few minutes in the queue, many hours running
+        self.assertLess(min(steps), timedelta(minutes=5))
+        self.assertGreater(max(steps), timedelta(hours=5))
 
     def test_restores_auto_timestamps_afterwards(self) -> None:
         call_command("seed_jobs", count=1, stdout=StringIO())
