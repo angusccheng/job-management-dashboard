@@ -1517,6 +1517,55 @@ the playbook commit, one commit before the folder.
   2.7 million status entries instead of 2.5 million (worked out, not measured). `perf/README.md` says so;
   I didn't measure again.
 
+### Seed names, "ID 59" and search by ID (2026-12-14)
+
+- **Seed names** are a job type and a parameter ("Protein folding · lysozyme 300K", "CFD wing sweep ·
+  α=4°", "Nightly ETL · run #3"): 15 types, as before, so "protein" still matches about 1 job in 15, and
+  262 names in all. A 200-job seed had 79 repeated names. A new test fails on the old format
+  (`'' not found in [] : Model training #89338`).
+- **Each row reads "ID 59 · created 2d ago",** like the job page's "ID". One E2E assertion changed.
+- **Search by ID, backend:** with `search`, the list response also has `id_match`. When the text looks
+  like an ID ("59", "#59", "ID 59", any case, optional space, up to 18 digits so it fits the bigint
+  column), it's that job, on the first page, if the other filters allow it. It is never also in
+  `results`, which stay the name matches for the text as typed. The first page of an ID search runs 2
+  queries (a primary-key lookup, then the page), every other page 1. Ten new tests. Three deliberate
+  breaks were each caught: not leaving the job out of `results` (2 tests failed), sending it on every
+  page (2), and ignoring the status filter (1).
+- **Search by ID, frontend:** `utils/searchTerm.ts` holds the same rule (20 unit tests). An ID searches
+  from its first digit, and the ID match comes first with an "ID 59" tag, so Enter opens it. Two new E2E
+  tests ("ID <id>" and Enter; a number, then "#<id>", listing the ID match first and "Run #<id>" by
+  name). With the ID match hidden, both fail and the other 25 pass.
+- **Perf scripts:** the "#12345 (a few jobs)" case matched seeded serial numbers, which are gone. It is
+  now an ID search with no name match. `explain.py` checks how many queries each call runs, so that case
+  now expects 2. The view runs the ID lookup first, so the query explained is still the name scan
+  (checked: query 0 is `WHERE id = …`, query 1 the `UPPER(name) LIKE` scan). Not run on the million jobs.
+- **Screenshots retaken** the same way as before, from a new `jobdash-shots` stack: job #41 ("Nightly ETL ·
+  run #18") for the retry history, and "12" in search. 270 kB to 79 kB. The project was removed, and the
+  main stack wasn't touched.
+- **Runs, on the final code:** `make lint`: `==> Lint and type-check passed`. `make test-frontend`:
+  `Tests 75 passed (75)`. `make test-backend`: `No changes detected`, `Ran 72 tests`, `OK`. `make test`:
+  `27 passed (16.0s)`.
+
+**Errors and redos:**
+- **My first hint text broke an E2E test.** "Type a job's ID, or at least 3 characters of its name."
+  wrapped onto two lines at 1280 px, the taller panel covered "New job", and the shortcuts test timed
+  out after 30 s on that click (the trace showed where). The hint is now "Type at least 3 characters, or
+  a job's ID.", shorter than the old one, with a comment saying why it must stay on one line.
+- **I nearly broke `perf/explain.py`,** which checks how many queries each call runs. I read it before
+  committing the backend, and moved the ID lookup before the page query so it explains the right one.
+- **One sample of seed names printed nothing,** because the image still had a deliberately broken file
+  from the check before; a rebuild fixed it.
+
+**For you to review:**
+- **`id_match` is a separate field,** not the first entry of `results`, so `results` stays one ordered,
+  paginated list. It's present only with `search`, and only on the first page.
+- **The ID match follows the other filters:** `?status=RUNNING&search=59` gives no ID match if job 59
+  isn't running.
+- **The "ID 59" tag takes room from the name beside it.** In the screenshot, "FEA bracket · 50 kN load" is
+  cut to "FEA bracket · 50 kN l…", like any long name in that panel.
+- **The README's search timings predate the new names.** "protein" still matches about 1 job in 15, but I
+  didn't measure again.
+
 ### My notes
 
 _(yours)_
