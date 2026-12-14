@@ -1470,6 +1470,53 @@ Docker Desktop's Linux VM, not on bare Linux. amd64 was emulated with Rosetta, n
 QEMU, which is slower. Only Compose v5.8.1 was tried. The tests passed, so the `docker cp` of results on
 failure still hasn't run on Linux.
 
+### Seed data, screenshots and the playbook removed (2026-12-14, no app behaviour changed)
+
+- **Retry histories in `seed_jobs`:** four new paths (Pending, Running, Failed, Running, then still
+  running, Completed or Cancelled, or a second failure before Completed) with weight 8 on top of the old
+  100, so about 7% of jobs. Every status now lasts a time drawn log-uniformly per status (Pending 1 min
+  to 2 h, Running 5 min to 10 h, Failed 2 min to 3 h). The old code spread the steps uniformly over up to
+  12 hours, which could leave some only seconds long. A `make seed` of 200 jobs gave 11 retried (5.5%) and
+  521 status rows.
+- **Two new seed tests** (the retry share, shape and allowed transitions, with the invariant; and each
+  step lasting 1 min to 10 h). Against the old command both fail (`0 not greater than or equal to 50`,
+  and a step of 11 h 59 m); without the retry paths, the retry test fails. Restored from a copy.
+- **`make seed`** (`COUNT`, default 200) runs `seed_jobs` in the stack from `make up`. With no stack it
+  prints `!! The app isn't running. Start it with 'make up', then run 'make seed' again.` and exits 2.
+  `make -n test` is identical before and after. **I didn't run it against your main stack,** which was up,
+  because it would have added jobs to your data. I ran the same target against the throwaway project
+  instead, by overriding `COMPOSE`: `Seeded 200/200 jobs`, exit 0.
+- **Screenshots:** a throwaway Compose project (`jobdash-shots`, port 3300), seeded with that
+  `make seed`. A Playwright script (in the session's scratch space, not committed) ran in the existing
+  E2E image on the project's network: 1280 × 800 at 1×, reduced motion, after fonts loaded and with no
+  skeleton or toast showing. `pngquant` (quality 70 to 90) and `oxipng -o4`, in a throwaway Alpine
+  container, took the three PNGs from 301 kB to 87 kB. The job page shows #131, the double retry.
+  The project was removed with `down -v --remove-orphans --rmi local`, and nothing named
+  `jobdash-shots` is left.
+- **`docs/prompts.md` deleted.** The README's AI section points to `docs/prompt-log.md` instead, in one
+  sentence with the link it already had, and CLAUDE.md §4 and §11 no longer mention it. Its two
+  mentions in this log are history, so they now say it was deleted. `prompt-log.md` still names it in
+  two of your prompts; I left that file alone, as asked.
+- **Links:** a script checked the 10 relative links and image paths in tracked Markdown against
+  `git ls-files` (not the disk, which is case-insensitive and has ignored files), `#anchors` included:
+  all resolve. A broken path, a bad anchor and a wrong-case image name were each caught.
+- **Runs:** `make lint`: `==> Lint and type-check passed`. `make test-backend`: `No changes detected`,
+  `Ran 61 tests`, `OK`. `make test`: `25 passed (14.8s)`, `==> All E2E tests passed`.
+
+**Errors and redos:** my first run of the seed tests failed to start, because zsh doesn't split a
+command held in a variable; I reran it under bash. The CLAUDE.md line for `docs/screenshots/` went into
+the playbook commit, one commit before the folder.
+
+**For you to review:**
+- **The timing change applies to every path,** not only the retries, so no history has seconds-long
+  steps. The path weights are unchanged.
+- **Pending and running jobs can still be old,** as before: a job created 27 days ago can still be
+  running, and its page then says it has been running for about that long. Making all active jobs recent
+  would fill the top of the newest-first list with them.
+- **The perf figures are from the old seed.** The same `--seed 42` now makes different jobs, with about
+  2.7 million status entries instead of 2.5 million (worked out, not measured). `perf/README.md` says so;
+  I didn't measure again.
+
 ### My notes
 
 _(yours)_
