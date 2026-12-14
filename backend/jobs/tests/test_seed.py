@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 from io import StringIO
@@ -6,6 +7,7 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
 
+from jobs.management.commands.seed_jobs import JOB_TYPES
 from jobs.models import Job, JobStatus
 
 from .helpers import JobAssertions
@@ -96,6 +98,18 @@ class SeedJobsCommandTests(JobAssertions, TestCase):
         # Both ends of the range occur: a few minutes in the queue, many hours running
         self.assertLess(min(steps), timedelta(minutes=5))
         self.assertGreater(max(steps), timedelta(hours=5))
+
+    def test_names_are_a_job_type_and_a_parameter_and_repeat(self) -> None:
+        call_command("seed_jobs", count=200, seed=7, stdout=StringIO())
+
+        names = list(Job.objects.values_list("name", flat=True))
+        for name in names:
+            job_type, _, parameter = name.partition(" · ")
+            self.assertIn(parameter, JOB_TYPES.get(job_type, []), name)
+            self.assertIsNone(re.search(r"#\d{5}$", name), name)  # no random serial numbers
+        # Duplicate names occur, as they do for real jobs: search and sorting must cope.
+        self.assertLess(len(set(names)), len(names) - 20)
+        self.assertGreaterEqual(len({name.partition(" · ")[0] for name in names}), 12)
 
     def test_restores_auto_timestamps_afterwards(self) -> None:
         call_command("seed_jobs", count=1, stdout=StringIO())

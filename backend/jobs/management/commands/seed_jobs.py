@@ -22,23 +22,43 @@ from django.utils import timezone
 
 from jobs.models import Job, JobStatus, StatusType
 
-JOB_KINDS = [
-    "Fluid Dynamics Simulation",
-    "Protein Folding",
-    "Climate Model Ensemble",
-    "Genome Alignment",
-    "Monte Carlo Risk Analysis",
-    "Molecular Dynamics",
-    "Seismic Inversion",
-    "Neural Network Training",
-    "Finite Element Analysis",
-    "Particle Physics Reconstruction",
-    "Weather Forecast",
-    "Image Segmentation Batch",
-    "Nightly ETL",
-    "Graph Partitioning",
-    "Quantum Chemistry SCF",
-]
+# Names are a job type and a parameter: "Protein folding · lysozyme 300K". There are 262 of them,
+# so names repeat, as they do for real jobs (search and sorting must cope with that).
+JOB_TYPES: dict[str, list[str]] = {
+    "Protein folding": [
+        f"{protein} {kelvin}K"
+        for protein in ("lysozyme", "ubiquitin", "villin", "BPTI", "insulin", "myoglobin")
+        for kelvin in (280, 300, 310, 330)
+    ],
+    "CFD wing sweep": [f"α={angle}°" for angle in range(-4, 16, 2)],
+    "Monte Carlo VaR": ["10k paths", "50k paths", "100k paths", "1M paths"],
+    "Climate ensemble": [f"member {member}" for member in range(1, 33)],
+    "Genome alignment": [f"chr{chromosome}" for chromosome in [*range(1, 23), "X", "Y"]],
+    "Molecular dynamics": [
+        f"{system} {ns} ns"
+        for system in ("water box", "lipid bilayer", "KcsA channel")
+        for ns in (10, 50, 100)
+    ],
+    "Seismic inversion": [f"line {line}" for line in range(1, 21)],
+    "Model training": [f"ResNet-50 lr={lr}" for lr in ("1e-3", "3e-4", "1e-4")]
+    + [f"BERT-base seed {seed}" for seed in range(1, 6)],
+    "FEA bracket": [f"{kn} kN load" for kn in (5, 10, 20, 50, 100)],
+    "Detector reconstruction": [f"run {run}" for run in range(1, 41)],
+    "Weather forecast": [
+        f"{region} {hour:02d}Z"
+        for region in ("Europe", "N. America", "Pacific")
+        for hour in (0, 6, 12, 18)
+    ],
+    "Image segmentation": [f"batch {batch}" for batch in range(1, 31)],
+    "Nightly ETL": [f"run #{run}" for run in range(1, 31)],
+    "Graph partitioning": [f"{parts} parts" for parts in (8, 16, 32, 64, 128)],
+    "Quantum chemistry SCF": [
+        f"{molecule} / {basis}"
+        for molecule in ("benzene", "water", "caffeine")
+        for basis in ("STO-3G", "6-31G*", "cc-pVDZ")
+    ],
+}
+_TYPE_NAMES = list(JOB_TYPES)
 
 PEN, RUN, FAIL = StatusType.PENDING, StatusType.RUNNING, StatusType.FAILED
 DONE, CANCEL = StatusType.COMPLETED, StatusType.CANCELLED
@@ -127,7 +147,7 @@ class Command(BaseCommand):
             final_status, final_time = history[-1]
             jobs.append(
                 Job(
-                    name=f"{rng.choice(JOB_KINDS)} #{rng.randint(1, 99_999):05d}",
+                    name=_random_name(rng),
                     created_at=history[0][1],
                     updated_at=final_time,
                     current_status=final_status,
@@ -143,6 +163,11 @@ class Command(BaseCommand):
                 for status_type, timestamp in history
             ]
             JobStatus.objects.bulk_create(statuses, batch_size=STATUS_INSERT_BATCH)
+
+
+def _random_name(rng: random.Random) -> str:
+    job_type = rng.choice(_TYPE_NAMES)
+    return f"{job_type} · {rng.choice(JOB_TYPES[job_type])}"
 
 
 def _random_history(
