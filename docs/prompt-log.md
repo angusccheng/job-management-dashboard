@@ -1535,3 +1535,9 @@ End with a short verdict: ready to submit, or the exact list of issues.
 <event>[Monitor expired after 20m with 7 events delivered. Re-arm it if you still need the watch.]</event>
 </task-notification>
 ````
+
+## 2026-12-14 19:55:16  ·  session `7fc7efe8`
+
+````text
+Fix the doc nits
+````

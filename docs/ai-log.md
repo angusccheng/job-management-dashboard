@@ -53,8 +53,6 @@ below and `prompt-log.md`. Each phase's "Errors, redos and corrections" has the 
 
 ## Phase log
 
-<!-- Claude Code appends "## Phase N" sections below. Add a "### My notes" subsection under each. -->
-
 ## Phase 0: Walking skeleton (2026-12-11, Claude Code, unattended)
 
 **Goal:** a fresh clone passes `make test` end-to-end with one trivial test before any features exist.
@@ -1333,7 +1331,7 @@ then fixing what you approved.
     `make test-frontend` in a container, **not** part of `make test` (S15)
   - one nice-to-have only: a time limit on the stack's startup, so `make test` fails with logs
     instead of hanging
-- **Left for you:** "Time spent" and your reflections in the README; "Model", "Why this approach" and
+- **Flagged for my review:** "Time spent" and your reflections in the README; "Model", "Why this approach" and
   "My notes" here.
 
 ### How the review was done
@@ -1593,6 +1591,34 @@ the playbook commit, one commit before the folder.
   cut to "FEA bracket · 50 kN l…", like any long name in that panel.
 - **The README's search timings predate the new names.** "protein" still matches about 1 job in 15, but I
   didn't measure again.
+
+### Pre-submission check (2026-12-14, after `fdc9f5b`, docs only)
+
+**Goal:** check every requirement in the brief against the repo, and run everything once more, without
+changing code.
+
+- **Runs:** `make lint`: `==> Lint and type-check passed`. `make test-frontend`: `Tests 75 passed (75)`.
+  `make test-backend`: `No changes detected`, `Ran 72 tests`, `OK`. `make test` twice: `27 passed` both
+  times (16.6 s and 16.1 s), exit 0, no test containers, volumes or networks left.
+- **Clean room,** as before: a clone of `fdc9f5b` in a fresh `docker:dind` (0 images, 0 build cache, only
+  `make` and `bash` added). `make test`: exit 0, `27 passed (16.3s)`, 119 s, no `CACHED` step. Then
+  `make build`, `make up` (health `{"status":"ok"}`, `/` and `/jobs/123` both 200), `make stop` and
+  `make clean`, all exit 0. Afterwards, the host's containers, volumes, networks, images and build cache
+  matched a listing taken before, and the main stack wasn't touched.
+- **History:** no commit ever added `assignment.pdf`, `.env`, `node_modules`, build output or test results.
+- **Doc fixes:** the README's frontend tests row claimed React Testing Library for all 75 tests, but only
+  the create form's 6 use it; the test summary didn't mention the ID-search tests; the README now says its
+  timings predate the new seed, as `perf/README.md` already did; the lazy pages are 4.6 kB, not 4.5; the two
+  remaining boxes in CLAUDE.md's definition of done are ticked; and a template comment left in this log is
+  gone.
+
+**Errors and redos:** my first launch of the runs failed at once, before running anything, because zsh
+stops on a glob that matches no file (`rm -f runs/*.log` on an empty folder). I ran the script directly.
+
+**Flagged for my review:** at the time of the check the repo had no remote; you've since pushed `a79ad63` to
+GitHub, which adds only prompt-log lines to the commit the clean room tested. These doc fixes aren't
+committed or pushed. amd64 wasn't run again: since the amd64 run at `ee76a44`, only the Makefile
+changed among the build files (`make seed`), with no lockfile, Dockerfile or requirements change.
 
 ### My notes
 

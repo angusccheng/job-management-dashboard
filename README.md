@@ -19,7 +19,7 @@ Every core requirement in the brief, and all five stretch goals:
 | Stretch: status history view | A job's page |
 | Stretch: filtering and sorting | The status links and Sort menu above the list |
 | Stretch: job details page with its own URL | `/jobs/<id>` |
-| Stretch: frontend unit tests (React Testing Library) | 75 tests, `make test-frontend` |
+| Stretch: frontend unit tests | 75 Vitest tests, `make test-frontend`. The create form is tested with React Testing Library |
 | Stretch: backend unit tests | 72 tests, `make test-backend` |
 | Time spent; prompt engineering write-up | [Time spent](#time-spent), [AI usage](#ai-usage-and-prompt-engineering) |
 
@@ -213,12 +213,15 @@ a status change; pagination, filters and ordering, with one SQL query per list p
 search by ID: the ID lookup, then the page); search by ID.
 
 **Frontend** (`*.test.ts(x)` in `frontend/src/`): the time formats, reading and writing the view in
-the URL, the cache edits, and the create form's validation.
+the URL, telling a job ID from a name in search, the cache edits, and the create form's validation
+(the one component test, with React Testing Library).
 
 ## Performance considerations
 
 The list is designed to stay fast with millions of jobs. I measured it with 1,000,000 jobs and 2.5
-million status entries. The scripts and instructions are in [`perf/`](perf/README.md).
+million status entries. The scripts and instructions are in [`perf/`](perf/README.md). The timings
+below were taken before 14 Dec, when `seed_jobs` gained retry histories and new job names, and I
+didn't take them again: the same seed command now makes about 2.7 million status entries.
 
 ### What was implemented, and why
 
@@ -246,7 +249,7 @@ million status entries. The scripts and instructions are in [`perf/`](perf/READM
   Vite's 500 kB warning, with the limit unchanged. Before this, one file held everything: 516 kB (164 kB
   gzipped) before this round, and 558 kB (175 kB) once toasts, the dialog and the header's create were added,
   before search. All the files together are now about 577 kB, so the split moves code rather than removing
-  it. The two lazy pages are only 4.5 kB.
+  it. The two lazy pages are only 4.6 kB.
 
 ### Measured with 1,000,000 jobs
 

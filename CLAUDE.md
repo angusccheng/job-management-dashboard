@@ -465,13 +465,13 @@ like an id adds one primary-key lookup before it (`assertNumQueries(2)`).
 ## 12. Definition of done
 
 - [x] Fresh clone → `make test` passes, **twice in a row**, and fails loudly when a test fails.
-- [ ] `make build`, `make up` (app on http://localhost:3000), `make stop` and `make clean` all work.
+- [x] `make build`, `make up` (app on http://localhost:3000), `make stop` and `make clean` all work.
 - [x] All core requirements: models, 4 endpoints, auto PENDING, status history rows, cascade
       delete, Postgres, list, create, update status, delete, error handling, client validation,
       dynamic UI, styling.
 - [x] Backend and frontend unit tests pass (`make test-backend`, `make test-frontend`).
       TypeScript compiles with no errors. Lint is clean (`make lint`).
-- [ ] README has: setup/run/test steps, architecture, API summary, **performance
+- [x] README has: setup/run/test steps, architecture, API summary, **performance
       considerations**, trade-offs and what I'd do next, **time spent**, **AI usage and prompt
       engineering write-up**.
 - [x] No secrets, `.env`, `node_modules`, build output or `docs/assignment.pdf` committed.
